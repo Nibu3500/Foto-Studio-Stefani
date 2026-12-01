@@ -2209,7 +2209,7 @@ function v20nCard(label,value,description,good=false){return `<div class="v20n-k
 function v20nBars(rows,color){const total=Math.max(1,sum(rows,x=>x[1]));if(!rows.length)return '<p class="v20n-sub">Nenhum registro neste mês.</p>';return rows.map(([name,val])=>`<div class="v20n-row"><div class="v20n-row-title"><span>${safe(name)}</span><strong>${brl(val)}</strong></div><span class="v20n-line ${color}"><i style="width:${Math.max(0,Math.min(100,val/total*100))}%"></i></span></div>`).join('');}
 
 function v32MonthlyClientRanking(groups,monthOrders){
- const eligible=new Set(monthOrders.filter(o=>!isCanceled(o)&&!isProposal(o)).map(o=>o.id));
+ const eligible=new Set(monthOrders.filter(o=>!isCanceled(o)&&!isProposal(o)&&paymentSituation(o)==='full'&&num(o.total)>0&&paid(o)>0).map(o=>o.id));
  return groups.map(g=>{
   const orders=g.orders.filter(o=>eligible.has(o.id));
   return {key:g.key,name:g.name,phone:g.phone,osCount:orders.length,serviceCount:orders.reduce((n,o)=>n+orderItems(o).length,0),total:Math.round(sum(orders,o=>o.total)*100)/100};
@@ -2220,7 +2220,7 @@ function v32MonthlyClientsPanel(selected){
  const row=(g,i)=>'<button type="button" class="v32-rank-row" data-v32-client="'+safe(g.key)+'" aria-label="Abrir histórico de '+safe(g.name)+'"><span class="v32-rank-pos">'+(i+1)+'º</span><span class="v32-rank-name">'+safe(g.name)+'</span><span class="v32-rank-count">'+g.serviceCount+'<small>serviços</small></span><span class="v32-rank-count">'+g.osCount+'<small>OS</small></span><strong class="v32-rank-value">'+brl(g.total)+'</strong></button>';
  const top=groups.slice(0,10).map(row).join('');
  const more=groups.length>10?'<details class="v32-rank-more"><summary>Ver todos os '+groups.length+' clientes</summary>'+groups.slice(10).map((g,i)=>row(g,i+10)).join('')+'</details>':'';
- return '<section class="v20n-panel v32-client-ranking"><div class="v20n-panel-head"><h3>🏆 Clientes que mais compraram no mês</h3><strong>'+groups.length+' clientes</strong></div><p class="v20n-sub">'+safe(selected.r.label)+' · Ranking por valor total comprado.</p>'+(groups.length?'<div class="v32-rank-list">'+top+more+'</div>':'<p class="v20n-sub">Nenhuma venda registrada neste mês.</p>')+'<p class="v20n-sub">Pela data de criação da OS, incluindo vendas ainda não pagas. Serviços = itens de serviço na OS, não unidades produzidas. Cancelamentos e orçamentos sem aprovação não entram. Clique no cliente para abrir seu histórico.</p></section>';
+ return '<section class="v20n-panel v32-client-ranking"><div class="v20n-panel-head"><h3>🏆 Clientes que mais compraram no mês</h3><strong>'+groups.length+' clientes</strong></div><p class="v20n-sub">'+safe(selected.r.label)+' · Ranking por valor total das OS quitadas.</p>'+(groups.length?'<div class="v32-rank-list">'+top+more+'</div>':'<p class="v20n-sub">Nenhuma OS quitada deste mês.</p>')+'<p class="v20n-sub">Pela data de criação da OS, considerando somente OS com pagamento integral confirmado. Pagamentos parciais, valores a conferir, cancelamentos e orçamentos sem aprovação não entram. Serviços = itens de serviço na OS, não unidades produzidas. Clique no cliente para abrir seu histórico.</p></section>';
 }
 
 function v20nDashboard(){
