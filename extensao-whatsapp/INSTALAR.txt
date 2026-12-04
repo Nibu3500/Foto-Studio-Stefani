@@ -1,0 +1,11 @@
+FOTO STUDIO STEFANI — EXTENSÃO DE TESTE 0.1.0
+
+1. Extraia o ZIP no computador da gráfica.
+2. Abra chrome://extensions no Chrome. Ative “Modo do desenvolvedor”.
+3. Clique em “Carregar sem compactação” e escolha a pasta extensao-whatsapp que contém manifest.json.
+4. Abra https://nibu3500.github.io/Foto-Studio-Stefani/ em uma única aba, faça login e aguarde a sincronização.
+5. Atualize o WhatsApp Web. Abra uma conversa individual e clique em “+ Criar OS”.
+6. Confira cliente e telefone, selecione o serviço e confirme. A confirmação informa o número da OS. O botão cria uma OS real no sistema.
+7. Para atualizar, substitua os arquivos na mesma pasta, clique em Recarregar no cartão da extensão e atualize o WhatsApp Web.
+
+Quando o número estiver oculto, preencha o telefone com DDD. Se houver erro após o envio, confira a lista da gráfica antes de iniciar outro cadastro.
