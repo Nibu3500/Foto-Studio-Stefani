@@ -1296,23 +1296,48 @@ function scheduleContactDates(){
 }
 scheduleContactDates();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateContactDates();});
+const contactUndoIds=new Map();
+function contactUndoKey(id){return 'stefani.wa.undo.'+id;}
+function rememberContactUndo(id,eventId){
+ contactUndoIds.set(String(id),eventId);
+ try{
+  if(eventId)sessionStorage.setItem(contactUndoKey(id),eventId);
+  else sessionStorage.removeItem(contactUndoKey(id));
+ }catch{}
+}
+function pendingContactUndo(o){
+ let id=contactUndoIds.get(String(o.id));
+ if(id===undefined){try{id=sessionStorage.getItem(contactUndoKey(o.id));}catch{}}
+ return id&&(o.history||[]).some(event=>event.id===id&&event.category==='whatsapp-contato')?id:'';
+}
 function contactControl(o){
  const time=lastContactTime(o);
  const days=contactAgeDays(time,o.date);
  const exact=time?new Date(time).toLocaleString('pt-BR'):'';
- return `<details class="wa-contact" data-id="${safe(o.id)}"><summary data-contact-time="${time}" data-opening="${safe(o.date||'')}" data-level="${contactLevel(days)}">${contactCaption(time,days)}</summary><div class="wa-contact-panel"><span>${exact?'Registrado em '+exact:'Registrar uma conversa com este cliente?'}</span><button type="button" class="button small soft" data-action="wa-confirm-contact" data-id="${safe(o.id)}">✓ Conversei agora</button></div></details>`;
+ const undo=pendingContactUndo(o);
+ const cancel=undo?`<button type="button" class="button small soft" data-action="wa-cancel-contact" data-id="${safe(o.id)}" data-event="${safe(undo)}">Cancelar registro</button>`:'';
+ return `<div class="wa-contact" data-id="${safe(o.id)}"><details><summary data-contact-time="${time}" data-opening="${safe(o.date||'')}" data-level="${contactLevel(days)}">${contactCaption(time,days)}</summary><div class="wa-contact-panel"><span>${exact?'Registrado em '+exact:'Registrar uma conversa com este cliente?'}</span><button type="button" class="button small soft" data-action="wa-confirm-contact" data-id="${safe(o.id)}">Registrar contato agora</button></div></details>${cancel}</div>`;
 }
 function refreshContactControl(o){
  document.querySelectorAll('.wa-contact').forEach(el=>{
   if(el.dataset.id===String(o.id))el.outerHTML=contactControl(o);
  });
 }
-function confirmContact(id){
+function recordContact(id){
  const o=db.orders.find(order=>String(order.id)===String(id));
  if(!o)return;
  if(!window.studioCloudPilot?.isReady?.()){notify('Aguarde a sincronização antes de registrar a conversa.');return;}
- v18AddHistory(o,'Conversa no WhatsApp confirmada','','whatsapp-contato');
+ v18AddHistory(o,'Contato pelo WhatsApp registrado','','whatsapp-contato');
+ rememberContactUndo(id,o.history[o.history.length-1].id);
  persist();refreshContactControl(o);notify('Conversa registrada.');
+}
+function cancelContact(id,eventId){
+ const o=db.orders.find(order=>String(order.id)===String(id));
+ if(!o||!eventId||pendingContactUndo(o)!==eventId)return;
+ if(!window.studioCloudPilot?.isReady?.()){notify('Aguarde a sincronização para cancelar o registro.');return;}
+ o.history=o.history.filter(event=>event.id!==eventId||event.category!=='whatsapp-contato');
+ rememberContactUndo(id,'');
+ persist();refreshContactControl(o);notify('Registro de contato cancelado.');
 }
 function v28LaunchWhatsApp(p,msg=''){const suffix=msg?'&text='+encodeURIComponent(msg):'';if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){window.open('https://wa.me/'+p.international+(msg?'?text='+encodeURIComponent(msg):''),'_blank','noopener,noreferrer');return;}window.location.href='whatsapp://send?phone='+p.international+suffix;}
 function v28CloseWhatsAppMenus(){document.querySelectorAll('.v28-wa-menu').forEach(m=>m.remove());document.querySelectorAll('.v28-wa-trigger[aria-expanded=true]').forEach(b=>b.setAttribute('aria-expanded','false'));}
@@ -1321,8 +1346,7 @@ function v21OpenWhatsApp(id,element){
  if(!p.valid){notify('Cadastre um telefone válido para abrir a conversa.');return;}
  const openConversation=()=>{
   v28CloseWhatsAppMenus();
-  const details=element?.closest('.v21-contact-line')?.querySelector('.wa-contact');
-  if(details)details.open=true;
+  recordContact(id);
   v28LaunchWhatsApp(p);
  };
  if(!v28PickupReady(o)||!element){openConversation();return;}
@@ -5174,7 +5198,7 @@ function handleAction(action,id,element){switch(action){
  case 'stock-package':editPackage(id);break;
  case 'stock-archived':stockShowArchived=!stockShowArchived;render();break;
  case 'stock-scrap':recordScrap(id);break;case 'stock-scrap-used':{const x=db.scraps.find(v=>v.id===id);if(x&&window.confirm('Marcar a sobra como utilizada?')){x.available=false;persist();render()}break;}
- case 'dash-drill':{const target=element.dataset.page||'os';go(target);if(target==='os'&&element.dataset.statuses==='__AVULSO__'){orderFilters.materialOrigin='avulso';orderFilters.statuses.clear();orderFilters.status='';orderFilters.payment='';orderFilters.service='';orderFilters.search='';orderFilters.dateMode='all';render();}else if(target==='os'&&element.dataset.statuses){orderFilters.materialOrigin='';orderFilters.quickView='';orderFilters.statuses=new Set(element.dataset.statuses.split(';'));refreshOrdersList()}break;}case 'bulk-next':runBulk('next');break;case 'v26-batch-resume':v26ResumePrintBatch();break;case 'v26-batch-skip':v26SkipPrintBatch();break;case 'v26-batch-stop':v26CancelPrintBatch();break;case 'bulk-cancel':runBulk('cancel');break;case 'new-os':newOS();break;case 'v22-open-package':v22OpenPackage(id);break;case 'v28-sort-pickup':v28TogglePickupSort();break;case 'wa-confirm-contact':confirmContact(id);break;case 'v21-open-whatsapp':v21OpenWhatsApp(id,element);break;case 'v21-copy-phone':v21CopyPhone(id);break;case 'v21-edit-price':v21EditOrderTotal(id);break;case 'view-os':openOSFocus(id);break;case 'edit-services':newOS(id);break;case 'os-quick':{const view=element.dataset.view||'';orderFilters.quickView=orderFilters.quickView===view?'':view;orderFilters.statuses.clear();refreshOrdersList();break;}case 'os-material-type':{const chosen=element.dataset.materialType||'';orderFilters.materialType=orderFilters.materialType===chosen?'':chosen;refreshOrdersList();break;}case 'stage-filter':{const chosen=element.dataset.status||'';orderFilters.quickView='';if(!chosen||orderFilters.statuses.has(chosen))orderFilters.statuses.clear();else orderFilters.statuses=new Set([chosen]);refreshOrdersList();break;}case 'import-excel-os':$('#excelOSFile').click();break;case 'edit-os':openInlineEditor(id);break;case 'inline-cancel':closeInlineEditor();break;case 'inline-save':saveInlineEditor();break;case 'inline-add-payment':addInlinePayment();break;case 'inline-remove-payment':{const i=Number(element.dataset.index);if(Number.isInteger(i)&&i>=0&&i<inlineDraftPayments.length){inlineDraftPayments.splice(i,1);paintInlinePayments()}break;}case 'toggle-panorama':togglePanorama();break;case 'panorama-stage':{const v=element.dataset.status||'';orderFilters.quickView='';if(!v||orderFilters.statuses.has(v))orderFilters.statuses.clear();else orderFilters.statuses=new Set([v]);refreshOrdersList();break;}case 'edit-next':editNext(id);break;case 'advance-os':advanceOrder(id);break;case 'clear-os-filters':{orderFilters.quickView='';orderFilters.search='';orderFilters.status='';orderFilters.payment='';orderFilters.service='';orderFilters.materialOrigin='';orderFilters.materialType='';orderFilters.statuses.clear();orderFilters.dateMode='all';orderFilters.dateMonth=today().slice(0,7);orderFilters.dateFrom=today();orderFilters.dateTo=today();render();break;}case 'import-excel-expenses':$('#excelExpensesFile').click();break;case 'stock-conference':stockConference();break;
+ case 'dash-drill':{const target=element.dataset.page||'os';go(target);if(target==='os'&&element.dataset.statuses==='__AVULSO__'){orderFilters.materialOrigin='avulso';orderFilters.statuses.clear();orderFilters.status='';orderFilters.payment='';orderFilters.service='';orderFilters.search='';orderFilters.dateMode='all';render();}else if(target==='os'&&element.dataset.statuses){orderFilters.materialOrigin='';orderFilters.quickView='';orderFilters.statuses=new Set(element.dataset.statuses.split(';'));refreshOrdersList()}break;}case 'bulk-next':runBulk('next');break;case 'v26-batch-resume':v26ResumePrintBatch();break;case 'v26-batch-skip':v26SkipPrintBatch();break;case 'v26-batch-stop':v26CancelPrintBatch();break;case 'bulk-cancel':runBulk('cancel');break;case 'new-os':newOS();break;case 'v22-open-package':v22OpenPackage(id);break;case 'v28-sort-pickup':v28TogglePickupSort();break;case 'wa-cancel-contact':cancelContact(id,element.dataset.event);break;case 'wa-confirm-contact':recordContact(id);break;case 'v21-open-whatsapp':v21OpenWhatsApp(id,element);break;case 'v21-copy-phone':v21CopyPhone(id);break;case 'v21-edit-price':v21EditOrderTotal(id);break;case 'view-os':openOSFocus(id);break;case 'edit-services':newOS(id);break;case 'os-quick':{const view=element.dataset.view||'';orderFilters.quickView=orderFilters.quickView===view?'':view;orderFilters.statuses.clear();refreshOrdersList();break;}case 'os-material-type':{const chosen=element.dataset.materialType||'';orderFilters.materialType=orderFilters.materialType===chosen?'':chosen;refreshOrdersList();break;}case 'stage-filter':{const chosen=element.dataset.status||'';orderFilters.quickView='';if(!chosen||orderFilters.statuses.has(chosen))orderFilters.statuses.clear();else orderFilters.statuses=new Set([chosen]);refreshOrdersList();break;}case 'import-excel-os':$('#excelOSFile').click();break;case 'edit-os':openInlineEditor(id);break;case 'inline-cancel':closeInlineEditor();break;case 'inline-save':saveInlineEditor();break;case 'inline-add-payment':addInlinePayment();break;case 'inline-remove-payment':{const i=Number(element.dataset.index);if(Number.isInteger(i)&&i>=0&&i<inlineDraftPayments.length){inlineDraftPayments.splice(i,1);paintInlinePayments()}break;}case 'toggle-panorama':togglePanorama();break;case 'panorama-stage':{const v=element.dataset.status||'';orderFilters.quickView='';if(!v||orderFilters.statuses.has(v))orderFilters.statuses.clear();else orderFilters.statuses=new Set([v]);refreshOrdersList();break;}case 'edit-next':editNext(id);break;case 'advance-os':advanceOrder(id);break;case 'clear-os-filters':{orderFilters.quickView='';orderFilters.search='';orderFilters.status='';orderFilters.payment='';orderFilters.service='';orderFilters.materialOrigin='';orderFilters.materialType='';orderFilters.statuses.clear();orderFilters.dateMode='all';orderFilters.dateMonth=today().slice(0,7);orderFilters.dateFrom=today();orderFilters.dateTo=today();render();break;}case 'import-excel-expenses':$('#excelExpensesFile').click();break;case 'stock-conference':stockConference();break;
  case 'v20-stock-filter':{const mode=element.dataset.mode||'';stockFilters.conference=stockFilters.conference===mode?'':mode;render();break;}
  case 'v20-adjust-stock':v20AdjustStock(id);break;
  case 'v20-convert-unit':v20ConvertMaterialUnit(id);break;
@@ -5189,7 +5213,7 @@ $('#bellButton').addEventListener('click',e=>{e.stopPropagation();bellOpen=!bell
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(b)go(b.dataset.nav)});
 $('#topNovaOS').addEventListener('click',()=>handleAction('new-os'));
 $('#topPrimary').addEventListener('click',()=>page==='financeiro'&&v21FinanceChoice==='caixa'?v21CashSetDay(today()):['producao','v13print','v13finish'].includes(page)?go('os'):handleAction(({servicos:'v16-new-service',acabamentos:'v16-new-finish',acabamentoEditor:'v16-back-finishes',compras:'new-purchase',estoque:'new-material',despesas:'new-expense'})[page]||'new-os'));
-$('#modalRoot').addEventListener('click',e=>{const action=e.target.closest('[data-action]');if(action&&['v21-open-whatsapp','v21-copy-phone','wa-confirm-contact'].includes(action.dataset.action)){handleAction(action.dataset.action,action.dataset.id,action);return;}if(action&&['v18-review-pending','v18-view-pending'].includes(action.dataset.action)){if(action.dataset.action==='v18-view-pending'){closeModal();openOSFocus(action.dataset.id)}else {closeModal();handleAction(action.dataset.action,action.dataset.id,action)}return;}if(action&&['process-item','process-step'].includes(action.dataset.action)){e.preventDefault();const oid=action.dataset.order,iid=action.dataset.item; if(oid&&iid){closeModal();openProcessForItem(oid,iid);}else openProcessStep(action.dataset.id)}});
+$('#modalRoot').addEventListener('click',e=>{const action=e.target.closest('[data-action]');if(action&&['v21-open-whatsapp','v21-copy-phone','wa-confirm-contact','wa-cancel-contact'].includes(action.dataset.action)){handleAction(action.dataset.action,action.dataset.id,action);return;}if(action&&['v18-review-pending','v18-view-pending'].includes(action.dataset.action)){if(action.dataset.action==='v18-view-pending'){closeModal();openOSFocus(action.dataset.id)}else {closeModal();handleAction(action.dataset.action,action.dataset.id,action)}return;}if(action&&['process-item','process-step'].includes(action.dataset.action)){e.preventDefault();const oid=action.dataset.order,iid=action.dataset.item; if(oid&&iid){closeModal();openProcessForItem(oid,iid);}else openProcessStep(action.dataset.id)}});
 $('#content').addEventListener('input',e=>{if(e.target.id==='v31ClientSearch'){v31ClientSearch=e.target.value;const rows=$('#v31ClientRows');if(rows)rows.innerHTML=v31ClientRows(v31ClientGroups(db.orders));}});
 $('#content').addEventListener('click',e=>{
  const rankClient=e.target.closest('[data-v32-client]');if(rankClient){v31ClientSelected=rankClient.dataset.v32Client;go('clientes');return;}
