@@ -589,7 +589,7 @@ html[data-theme=dark] .pill.blue{background:#253d61;color:#8cc1ff}html[data-them
 .v22-icon-btn svg{width:18px;height:18px;display:block;flex-shrink:0}
 .v22-whatsapp{background:rgba(37,211,102,.1)!important;color:#158b48!important;border-color:rgba(37,211,102,.25)!important}
 .v22-whatsapp:hover{background:rgba(37,211,102,.21)!important}
-.wa-cutoff{display:grid;gap:4px;width:fit-content;font-size:11px;margin:7px 0;text-transform:none;letter-spacing:normal}.wa-cutoff input{font-size:12px;max-width:150px;min-width:0}.wa-contact{flex-basis:100%;color:var(--muted);font-size:12px}.wa-contact summary{cursor:pointer;padding:4px 0;width:fit-content}.wa-contact summary[data-level]{font-weight:650}
+.wa-contact{flex-basis:100%;color:var(--muted);font-size:12px}.wa-contact summary{cursor:pointer;padding:4px 0;width:fit-content}.wa-contact summary[data-level]{font-weight:650}
 .wa-contact summary[data-level="recent"]{color:#167243}
 .wa-contact summary[data-level="attention"]{color:#846300}
 .wa-contact summary[data-level="overdue"]{color:#b42836}
@@ -1248,7 +1248,26 @@ let v28PickupSort=0;
 function v28PickupRank(o,mode=v28PickupSort){if(!v28PickupReady(o))return 2;const notified=Boolean(v28PickupLast(o));return mode===2?Number(!notified):Number(notified);}
 function v28PickupSortText(){return ['WhatsApp ↕','WhatsApp ↑ · Sem aviso','WhatsApp ↓ · Avisados'][v28PickupSort];}
 function v28PickupSortTitle(){return ['Ordenar: clientes sem aviso primeiro','Ordenar: clientes avisados primeiro','Restaurar ordenação original'][v28PickupSort];}
-function v28TogglePickupSort(){v28PickupSort=(v28PickupSort+1)%3;const b=document.getElementById('v28PickupSort');if(b){b.textContent=v28PickupSortText();b.title=v28PickupSortTitle();b.setAttribute('aria-label',v28PickupSortText()+'. '+v28PickupSortTitle());}refreshOrdersList({skipPanorama:true});}
+let contactSort=0;
+function contactSortText(){
+ if(!contactSort)return 'Último contato ↕';
+ return contactSort===1?'Último contato ↑ · Antigos primeiro':'Último contato ↓ · Recentes primeiro';
+}
+function compareContactTime(a,b,direction){
+ if(!Number.isFinite(a))return Number.isFinite(b)?1:0;
+ if(!Number.isFinite(b))return -1;
+ return (a-b)*direction;
+}
+function toggleContactSort(){
+ contactSort=contactSort===1?-1:1;
+ v28PickupSort=0;
+ updateContactSortButtons();
+}
+function updateContactSortButtons(){
+ const contactButton=document.getElementById('contactSort');
+ if(contactButton)contactButton.textContent=contactSortText();
+ const b=document.getElementById('v28PickupSort');if(b){b.textContent=v28PickupSortText();b.title=v28PickupSortTitle();b.setAttribute('aria-label',v28PickupSortText()+'. '+v28PickupSortTitle());}refreshOrdersList({skipPanorama:true});}
+function v28TogglePickupSort(){contactSort=0;v28PickupSort=(v28PickupSort+1)%3;updateContactSortButtons();}
 function v28PickupReady(o){return ['Retirar e pagar','Retirar e já pago'].includes(o?.status);}
 function v28PickupText(){const t=db.settings.whatsappPickupText;return typeof t==='string'&&t.trim()?t:v28PickupDefault;}
 function v28PickupLast(o){return (o?.history||[]).filter(h=>h.category==='whatsapp-retirada'&&Number.isFinite(Date.parse(h.at))).slice().sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0]?.at||'';}
@@ -1318,14 +1337,6 @@ function contactControl(o){
  const cancel=undo?`<button type="button" class="button small soft" data-action="wa-cancel-contact" data-id="${safe(o.id)}" data-event="${safe(undo)}">Cancelar registro</button>`:'';
  return `<div class="wa-contact" data-id="${safe(o.id)}"><details><summary data-contact-time="${time}" data-opening="${safe(o.date||'')}" data-level="${contactLevel(days)}">${contactCaption(time,days)}</summary><div class="wa-contact-panel"><span>${exact?'Registrado em '+exact:'Registrar uma conversa com este cliente?'}</span><button type="button" class="button small soft" data-action="wa-confirm-contact" data-id="${safe(o.id)}">Registrar contato agora</button></div></details>${cancel}</div>`;
 }
-let lastFilteredContactId='';
-function filteredContactUndo(){
- if(!orderFilters.contactUntil||!lastFilteredContactId)return '';
- const o=db.orders.find(order=>String(order.id)===lastFilteredContactId);
- const eventId=o&&pendingContactUndo(o);
- if(!eventId||matchesContactCutoff(o,orderFilters.contactUntil))return '';
- return `<button type="button" class="button small soft" data-action="wa-cancel-contact" data-id="${safe(o.id)}" data-event="${safe(eventId)}">Cancelar registro · OS ${safe(o.number)}</button>`;
-}
 function refreshContactControl(o){
  document.querySelectorAll('.wa-contact').forEach(el=>{
   if(el.dataset.id===String(o.id))el.outerHTML=contactControl(o);
@@ -1338,7 +1349,7 @@ function recordContact(id){
  v18AddHistory(o,'Contato pelo WhatsApp registrado','','whatsapp-contato');
  rememberContactUndo(id,o.history[o.history.length-1].id);
  persist();refreshContactControl(o);
- if(orderFilters.contactUntil&&page==='os'){lastFilteredContactId=String(id);refreshOrdersList({skipPanorama:true});}
+ if(contactSort&&page==='os')refreshOrdersList({skipPanorama:true});
  notify('Conversa registrada.');
 }
 function cancelContact(id,eventId){
@@ -1348,7 +1359,7 @@ function cancelContact(id,eventId){
  o.history=o.history.filter(event=>event.id!==eventId||event.category!=='whatsapp-contato');
  rememberContactUndo(id,'');
  persist();refreshContactControl(o);
- if(orderFilters.contactUntil&&page==='os')refreshOrdersList({skipPanorama:true});
+ if(contactSort&&page==='os')refreshOrdersList({skipPanorama:true});
  notify('Registro de contato cancelado.');
 }
 function v28LaunchWhatsApp(p,msg=''){const suffix=msg?'&text='+encodeURIComponent(msg):'';if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){window.open('https://wa.me/'+p.international+(msg?'?text='+encodeURIComponent(msg):''),'_blank','noopener,noreferrer');return;}window.location.href='whatsapp://send?phone='+p.international+suffix;}
@@ -1371,7 +1382,7 @@ function v21OpenWhatsApp(id,element){
  add('Já enviei',()=>{const current=db.orders.find(x=>String(x.id)===String(id));if(!current||!v28PickupReady(current)||v21PhoneInfo(current.phone).international!==p.international){v28PickupPending.delete(String(id));v28CloseWhatsAppMenus();notify('A OS ou o telefone mudou. Confira antes de registrar.');return;}if(!window.studioCloudPilot?.isReady?.()){notify('Aguarde a sincronização antes de registrar o aviso.');return;}
  const sent=v28PickupPending.get(String(id));if(!sent||sent.phone!==p.international)return;
  v18AddHistory(current,'Aviso de retirada confirmado','Envio confirmado manualmente pelo usuário.','whatsapp-retirada');v28PickupPending.delete(String(id));persist();v28CloseWhatsAppMenus();
- refreshContactControl(current);document.querySelectorAll('.v28-wa-label').forEach(el=>{if(el.dataset.id===String(id))el.textContent=v28PickupLabel(current);});if((v28PickupSort||orderFilters.contactUntil)&&page==='os')refreshOrdersList({skipPanorama:true});notify('Aviso registrado. Confira a sincronização na nuvem.');});
+ refreshContactControl(current);document.querySelectorAll('.v28-wa-label').forEach(el=>{if(el.dataset.id===String(id))el.textContent=v28PickupLabel(current);});if((v28PickupSort||contactSort)&&page==='os')refreshOrdersList({skipPanorama:true});notify('Aviso registrado. Confira a sincronização na nuvem.');});
  add('Não enviei',()=>{v28PickupPending.delete(String(id));v28CloseWhatsAppMenus();});};
  add(v28PickupLast(o)?'Reenviar aviso de retirada':'Avisar retirada',()=>{if(v28PickupLast(o)&&!window.confirm('Já existe um aviso registrado. Deseja preparar outro?'))return;v28PickupPending.set(String(id),{phone:p.international});showConfirmation();v28LaunchWhatsApp(p,v28PickupText());});
  if(v28PickupPending.get(String(id))?.phone===p.international)add('Confirmar aviso anterior',showConfirmation);
@@ -1497,7 +1508,7 @@ function stockFilterControls(){
  <div class="os-filter-count" id="stockFilterCount"><strong>${filteredStock().length}</strong> de ${db.materials.length} materiais exibidos · selecione mais de um grupo</div></div>`;
 }
 const normalizedSearch=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-const orderFilters={contactUntil:'',statuses:new Set(),search:'',status:'',payment:'',service:'',materialOrigin:'',materialType:'',quickView:'',showPaidCompleted:false,dateMode:'all',dateMonth:today().slice(0,7),dateFrom:today(),dateTo:today()};
+const orderFilters={statuses:new Set(),search:'',status:'',payment:'',service:'',materialOrigin:'',materialType:'',quickView:'',showPaidCompleted:false,dateMode:'all',dateMonth:today().slice(0,7),dateFrom:today(),dateTo:today()};
 const followStageKey='stefani_v8_follow_stage';
 let followStageOn=true;
 try{followStageOn=localStorage.getItem(followStageKey)!=='0'}catch(e){}
@@ -1831,22 +1842,11 @@ function v24MaterialFilterChips(){
  return head+'<div class="v24-material-chips" role="group" aria-label="Filtrar OS pelo tipo de material">'+all+buttons+'</div>';
 }
 
-function contactReferenceDate(o){
- const time=lastContactTime(o);
- return time?new Date(time).toLocaleDateString('sv-SE'):(validISO(o.date)?o.date:'');
-}
-function matchesContactCutoff(o,until){
- if(!until)return true;
- if(isCanceled(o)||o.status==='Concluída')return false;
- const day=contactReferenceDate(o);
- return Boolean(day&&day<=until);
-}
 function filteredOrders({ignoreStages=false,ignoreMaterialType=false,overrideQuick=null}={}){
  const query=normalizedSearch(orderFilters.search);
  const dates=orderDateRange();
  const view=overrideQuick===null?orderFilters.quickView:overrideQuick;
  return db.orders.filter(o=>{
-  if(!matchesContactCutoff(o,orderFilters.contactUntil))return false;
   if(dates&&(!validISO(o.date)||o.date<dates.from||o.date>dates.to))return false;
   if(orderFilters.materialOrigin==='avulso'&&!hasLooseMaterial(o))return false;
   if(orderFilters.materialOrigin==='normal'&&hasLooseMaterial(o))return false;
@@ -1929,10 +1929,6 @@ function refreshOrdersList({skipPanorama=false}={}){
  const materialChipRoot=$('#materialFilterRoot');if(materialChipRoot)materialChipRoot.innerHTML=v24MaterialFilterChips();
  const quickRoot=$('#osQuickViews');if(quickRoot)quickRoot.outerHTML=quickOrderViews();
  const list=filteredOrders();body.innerHTML=rowsOrders(list);
- const clearDate=$('#clearContactDate');
- if(clearDate)clearDate.style.display=orderFilters.contactUntil?'':'none';
- const undoRoot=$('#contactFilterUndo');
- if(undoRoot)undoRoot.innerHTML=filteredContactUndo();
  // Panorama depende das OS e do período próprio, não do texto pesquisado.
  if(!skipPanorama){const panorama=$('#osWorkspace .os-panorama');if(panorama)panorama.outerHTML=panoramaProduction();}
  const count=$('#ordersFilterCount');
@@ -2452,17 +2448,18 @@ function ordersPage(){
   <div id="materialFilterRoot">${v24MaterialFilterChips()}</div>
  </div>
  <div class="os-workspace ${panoramaCollapsed?'panorama-is-closed':''}" id="osWorkspace">
- <div class="card os-orders-table"><div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="selectAllOS" aria-label="Selecionar todas as OS exibidas"></th><th>OS / Cliente<button type="button" class="button small soft v28-wa-sort" id="v28PickupSort" data-action="v28-sort-pickup" title="${safe(v28PickupSortTitle())}" aria-label="${safe(v28PickupSortText()+'. '+v28PickupSortTitle())}">${safe(v28PickupSortText())}</button><label class="wa-cutoff">Último contato até<input type="date" class="input order-filter" data-filter="contactUntil" value="${safe(orderFilters.contactUntil)}" aria-label="Último contato pelo WhatsApp até a data escolhida"></label><button type="button" class="button small" id="clearContactDate" data-action="clear-contact-date" style="${orderFilters.contactUntil?'':'display:none'}">Limpar data</button><div id="contactFilterUndo">${filteredContactUndo()}</div></th><th>Serviço</th><th>Valor / Recebido</th><th>Status</th><th>Próxima etapa</th><th>Ações</th><th>Data de conclusão</th></tr></thead><tbody id="ordersBody">${rowsOrders(filteredOrders())}</tbody></table></div></div>
+ <div class="card os-orders-table"><div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="selectAllOS" aria-label="Selecionar todas as OS exibidas"></th><th>OS / Cliente<button type="button" class="button small soft v28-wa-sort" id="v28PickupSort" data-action="v28-sort-pickup" title="${safe(v28PickupSortTitle())}" aria-label="${safe(v28PickupSortText()+'. '+v28PickupSortTitle())}">${safe(v28PickupSortText())}</button><button type="button" class="button small soft v28-wa-sort" id="contactSort" data-action="sort-contact" title="Alternar ordem do último contato">${contactSortText()}</button></th><th>Serviço</th><th>Valor / Recebido</th><th>Status</th><th>Próxima etapa</th><th>Ações</th><th>Data de conclusão</th></tr></thead><tbody id="ordersBody">${rowsOrders(filteredOrders())}</tbody></table></div></div>
  ${panoramaProduction()}
  </div>
  <p class="hintline">Escolha uma etapa acima para visualizar apenas os pedidos que precisam de atenção. Etapas vazias desaparecem. As concluídas ficam ocultas por padrão; use “A receber” para consultar inclusive dívidas de OS concluídas. O botão Próxima Etapa avança as fases. No acabamento, verifica os pagamentos registrados; OS importadas com valores não conferidos solicitam confirmação antes de liberar a retirada. A conclusão exige quitação registrada. As taxas são descontadas do recebimento da gráfica.</p>`;
 }
 function rowsOrders(list){
+ const contactTimes=contactSort?new Map(list.map(o=>[o,lastContactTime(o)||Date.parse(o.date+'T00:00:00')])):null;
  reconcileOrderFocus();
  return list.slice().sort((a,b)=>{
-  if(orderFilters.contactUntil){
-   const age=contactReferenceDate(a).localeCompare(contactReferenceDate(b));
-   if(age)return age;
+  if(contactSort){
+   const difference=compareContactTime(contactTimes.get(a),contactTimes.get(b),contactSort);
+   if(difference)return difference;
   }
   if(v28PickupSort){const pickup=v28PickupRank(a)-v28PickupRank(b);if(pickup)return pickup;}
   const pinned=Number(selectedOrders.has(b.id))-Number(selectedOrders.has(a.id));
@@ -5229,7 +5226,7 @@ function handleAction(action,id,element){switch(action){
  case 'stock-package':editPackage(id);break;
  case 'stock-archived':stockShowArchived=!stockShowArchived;render();break;
  case 'stock-scrap':recordScrap(id);break;case 'stock-scrap-used':{const x=db.scraps.find(v=>v.id===id);if(x&&window.confirm('Marcar a sobra como utilizada?')){x.available=false;persist();render()}break;}
- case 'dash-drill':{const target=element.dataset.page||'os';go(target);if(target==='os'&&element.dataset.statuses==='__AVULSO__'){orderFilters.materialOrigin='avulso';orderFilters.statuses.clear();orderFilters.status='';orderFilters.payment='';orderFilters.service='';orderFilters.search='';orderFilters.dateMode='all';render();}else if(target==='os'&&element.dataset.statuses){orderFilters.materialOrigin='';orderFilters.quickView='';orderFilters.statuses=new Set(element.dataset.statuses.split(';'));refreshOrdersList()}break;}case 'bulk-next':runBulk('next');break;case 'v26-batch-resume':v26ResumePrintBatch();break;case 'v26-batch-skip':v26SkipPrintBatch();break;case 'v26-batch-stop':v26CancelPrintBatch();break;case 'bulk-cancel':runBulk('cancel');break;case 'new-os':newOS();break;case 'v22-open-package':v22OpenPackage(id);break;case 'v28-sort-pickup':v28TogglePickupSort();break;case 'wa-cancel-contact':cancelContact(id,element.dataset.event);break;case 'wa-confirm-contact':recordContact(id);break;case 'v21-open-whatsapp':v21OpenWhatsApp(id,element);break;case 'v21-copy-phone':v21CopyPhone(id);break;case 'v21-edit-price':v21EditOrderTotal(id);break;case 'view-os':openOSFocus(id);break;case 'edit-services':newOS(id);break;case 'os-quick':{const view=element.dataset.view||'';orderFilters.quickView=orderFilters.quickView===view?'':view;orderFilters.statuses.clear();refreshOrdersList();break;}case 'os-material-type':{const chosen=element.dataset.materialType||'';orderFilters.materialType=orderFilters.materialType===chosen?'':chosen;refreshOrdersList();break;}case 'stage-filter':{const chosen=element.dataset.status||'';orderFilters.quickView='';if(!chosen||orderFilters.statuses.has(chosen))orderFilters.statuses.clear();else orderFilters.statuses=new Set([chosen]);refreshOrdersList();break;}case 'import-excel-os':$('#excelOSFile').click();break;case 'edit-os':openInlineEditor(id);break;case 'inline-cancel':closeInlineEditor();break;case 'inline-save':saveInlineEditor();break;case 'inline-add-payment':addInlinePayment();break;case 'inline-remove-payment':{const i=Number(element.dataset.index);if(Number.isInteger(i)&&i>=0&&i<inlineDraftPayments.length){inlineDraftPayments.splice(i,1);paintInlinePayments()}break;}case 'toggle-panorama':togglePanorama();break;case 'panorama-stage':{const v=element.dataset.status||'';orderFilters.quickView='';if(!v||orderFilters.statuses.has(v))orderFilters.statuses.clear();else orderFilters.statuses=new Set([v]);refreshOrdersList();break;}case 'edit-next':editNext(id);break;case 'advance-os':advanceOrder(id);break;case 'clear-contact-date':{orderFilters.contactUntil='';render();break;}case 'clear-os-filters':{orderFilters.contactUntil='';orderFilters.quickView='';orderFilters.search='';orderFilters.status='';orderFilters.payment='';orderFilters.service='';orderFilters.materialOrigin='';orderFilters.materialType='';orderFilters.statuses.clear();orderFilters.dateMode='all';orderFilters.dateMonth=today().slice(0,7);orderFilters.dateFrom=today();orderFilters.dateTo=today();render();break;}case 'import-excel-expenses':$('#excelExpensesFile').click();break;case 'stock-conference':stockConference();break;
+ case 'dash-drill':{const target=element.dataset.page||'os';go(target);if(target==='os'&&element.dataset.statuses==='__AVULSO__'){orderFilters.materialOrigin='avulso';orderFilters.statuses.clear();orderFilters.status='';orderFilters.payment='';orderFilters.service='';orderFilters.search='';orderFilters.dateMode='all';render();}else if(target==='os'&&element.dataset.statuses){orderFilters.materialOrigin='';orderFilters.quickView='';orderFilters.statuses=new Set(element.dataset.statuses.split(';'));refreshOrdersList()}break;}case 'bulk-next':runBulk('next');break;case 'v26-batch-resume':v26ResumePrintBatch();break;case 'v26-batch-skip':v26SkipPrintBatch();break;case 'v26-batch-stop':v26CancelPrintBatch();break;case 'bulk-cancel':runBulk('cancel');break;case 'new-os':newOS();break;case 'v22-open-package':v22OpenPackage(id);break;case 'v28-sort-pickup':v28TogglePickupSort();break;case 'wa-cancel-contact':cancelContact(id,element.dataset.event);break;case 'wa-confirm-contact':recordContact(id);break;case 'v21-open-whatsapp':v21OpenWhatsApp(id,element);break;case 'v21-copy-phone':v21CopyPhone(id);break;case 'v21-edit-price':v21EditOrderTotal(id);break;case 'view-os':openOSFocus(id);break;case 'edit-services':newOS(id);break;case 'os-quick':{const view=element.dataset.view||'';orderFilters.quickView=orderFilters.quickView===view?'':view;orderFilters.statuses.clear();refreshOrdersList();break;}case 'os-material-type':{const chosen=element.dataset.materialType||'';orderFilters.materialType=orderFilters.materialType===chosen?'':chosen;refreshOrdersList();break;}case 'stage-filter':{const chosen=element.dataset.status||'';orderFilters.quickView='';if(!chosen||orderFilters.statuses.has(chosen))orderFilters.statuses.clear();else orderFilters.statuses=new Set([chosen]);refreshOrdersList();break;}case 'import-excel-os':$('#excelOSFile').click();break;case 'edit-os':openInlineEditor(id);break;case 'inline-cancel':closeInlineEditor();break;case 'inline-save':saveInlineEditor();break;case 'inline-add-payment':addInlinePayment();break;case 'inline-remove-payment':{const i=Number(element.dataset.index);if(Number.isInteger(i)&&i>=0&&i<inlineDraftPayments.length){inlineDraftPayments.splice(i,1);paintInlinePayments()}break;}case 'toggle-panorama':togglePanorama();break;case 'panorama-stage':{const v=element.dataset.status||'';orderFilters.quickView='';if(!v||orderFilters.statuses.has(v))orderFilters.statuses.clear();else orderFilters.statuses=new Set([v]);refreshOrdersList();break;}case 'edit-next':editNext(id);break;case 'advance-os':advanceOrder(id);break;case 'sort-contact':toggleContactSort();break;case 'clear-os-filters':{contactSort=0;orderFilters.quickView='';orderFilters.search='';orderFilters.status='';orderFilters.payment='';orderFilters.service='';orderFilters.materialOrigin='';orderFilters.materialType='';orderFilters.statuses.clear();orderFilters.dateMode='all';orderFilters.dateMonth=today().slice(0,7);orderFilters.dateFrom=today();orderFilters.dateTo=today();render();break;}case 'import-excel-expenses':$('#excelExpensesFile').click();break;case 'stock-conference':stockConference();break;
  case 'v20-stock-filter':{const mode=element.dataset.mode||'';stockFilters.conference=stockFilters.conference===mode?'':mode;render();break;}
  case 'v20-adjust-stock':v20AdjustStock(id);break;
  case 'v20-convert-unit':v20ConvertMaterialUnit(id);break;
