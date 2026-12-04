@@ -589,7 +589,14 @@ html[data-theme=dark] .pill.blue{background:#253d61;color:#8cc1ff}html[data-them
 .v22-icon-btn svg{width:18px;height:18px;display:block;flex-shrink:0}
 .v22-whatsapp{background:rgba(37,211,102,.1)!important;color:#158b48!important;border-color:rgba(37,211,102,.25)!important}
 .v22-whatsapp:hover{background:rgba(37,211,102,.21)!important}
-.wa-contact{flex-basis:100%;color:var(--muted);font-size:12px}.wa-contact summary{cursor:pointer;padding:4px 0;width:fit-content}.wa-contact-panel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:5px 0}.v28-wa-menu{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 0}.v28-wa-menu .hintline{flex-basis:100%;margin:0}.v28-wa-label{flex-basis:100%;margin:2px 0;font-size:11px;color:#15803d;font-weight:600}.v28-wa-label:empty{display:none}html[data-theme="dark"] .v28-wa-label{color:#4ade80}.v28-wa-sort{margin-top:4px;white-space:nowrap;display:block}
+.wa-contact{flex-basis:100%;color:var(--muted);font-size:12px}.wa-contact summary{cursor:pointer;padding:4px 0;width:fit-content}.wa-contact summary[data-level]{font-weight:650}
+.wa-contact summary[data-level="recent"]{color:#167243}
+.wa-contact summary[data-level="attention"]{color:#846300}
+.wa-contact summary[data-level="overdue"]{color:#b42836}
+html[data-theme=dark] .wa-contact summary[data-level="recent"]{color:#71df9c}
+html[data-theme=dark] .wa-contact summary[data-level="attention"]{color:#f4cf59}
+html[data-theme=dark] .wa-contact summary[data-level="overdue"]{color:#ff959d}
+.wa-contact-panel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:5px 0}.v28-wa-menu{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 0}.v28-wa-menu .hintline{flex-basis:100%;margin:0}.v28-wa-label{flex-basis:100%;margin:2px 0;font-size:11px;color:#15803d;font-weight:600}.v28-wa-label:empty{display:none}html[data-theme="dark"] .v28-wa-label{color:#4ade80}.v28-wa-sort{margin-top:4px;white-space:nowrap;display:block}
 .v22-install-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
 .v22-install-head h4{margin:0!important;font-size:14px}
 .v22-install-head small{color:var(--muted);font-size:11px}
@@ -1253,19 +1260,47 @@ function lastContactTime(order){
   return time>latest?time:latest;
  },0);
 }
-function contactCaption(time){
- if(!time)return 'Sem contato registrado';
- const date=new Date(time),today=new Date();
+function contactAgeDays(time, opening, today=new Date()){
+ const date=time?new Date(time):new Date(opening+'T00:00:00');
+ if(!Number.isFinite(date.getTime()))return null;
  const day=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());
- const days=(day(today)-day(date))/86400000;
- const hour=date.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
- if(days<=0)return 'Último contato hoje às '+hour;
+ return Math.max(0,(day(today)-day(date))/86400000);
+}
+function contactCaption(time,days){
+ if(!time){
+  if(days===null)return 'Sem contato registrado';
+  const since=days===0?'hoje':days===1?'ontem':'há '+days+' dias';
+  return 'Sem contato registrado · OS aberta '+since;
+ }
+ const hour=new Date(time).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ if(days===0)return 'Último contato hoje às '+hour;
  return days===1?'Último contato ontem às '+hour:'Último contato há '+days+' dias';
 }
+function contactLevel(days){
+ if(days===null)return '';
+ if(days<=1)return 'recent';
+ return days<=3?'attention':'overdue';
+}
+function updateContactDates(){
+ document.querySelectorAll('summary[data-contact-time]').forEach(label=>{
+  const time=Number(label.dataset.contactTime);
+  const days=contactAgeDays(time,label.dataset.opening);
+  label.dataset.level=contactLevel(days);
+  label.textContent=contactCaption(time,days);
+ });
+}
+function scheduleContactDates(){
+ const midnight=new Date();
+ midnight.setHours(24,0,0,0);
+ setTimeout(()=>{updateContactDates();scheduleContactDates();},Math.max(1,midnight.getTime()-Date.now()));
+}
+scheduleContactDates();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateContactDates();});
 function contactControl(o){
  const time=lastContactTime(o);
+ const days=contactAgeDays(time,o.date);
  const exact=time?new Date(time).toLocaleString('pt-BR'):'';
- return `<details class="wa-contact" data-id="${safe(o.id)}"><summary>${contactCaption(time)}</summary><div class="wa-contact-panel"><span>${exact?'Registrado em '+exact:'Registrar uma conversa com este cliente?'}</span><button type="button" class="button small soft" data-action="wa-confirm-contact" data-id="${safe(o.id)}">✓ Conversei agora</button></div></details>`;
+ return `<details class="wa-contact" data-id="${safe(o.id)}"><summary data-contact-time="${time}" data-opening="${safe(o.date||'')}" data-level="${contactLevel(days)}">${contactCaption(time,days)}</summary><div class="wa-contact-panel"><span>${exact?'Registrado em '+exact:'Registrar uma conversa com este cliente?'}</span><button type="button" class="button small soft" data-action="wa-confirm-contact" data-id="${safe(o.id)}">✓ Conversei agora</button></div></details>`;
 }
 function refreshContactControl(o){
  document.querySelectorAll('.wa-contact').forEach(el=>{
