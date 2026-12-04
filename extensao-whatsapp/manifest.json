@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Foto Studio Stefani · Criar OS",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Abra ordens de serviço pelo WhatsApp Web usando a sessão da gráfica.",
   "permissions": ["scripting"],
   "host_permissions": ["https://nibu3500.github.io/*"],

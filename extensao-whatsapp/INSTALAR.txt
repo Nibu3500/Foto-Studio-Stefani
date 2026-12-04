@@ -1,4 +1,4 @@
-FOTO STUDIO STEFANI — EXTENSÃO DE TESTE 0.1.0
+FOTO STUDIO STEFANI — EXTENSÃO DE TESTE 0.1.1
 
 1. Extraia o ZIP no computador da gráfica.
 2. Abra chrome://extensions no Chrome. Ative “Modo do desenvolvedor”.

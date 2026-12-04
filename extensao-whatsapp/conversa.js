@@ -23,17 +23,23 @@
     const c = contact();
     if (!c) return;
     contactKey = c.key;
-    const box = document.createElement('div');
-    panel = box;
-    host.shadowRoot.append(box);
+    panel = document.createElement('div');
+    const overlay = panel.attachShadow({mode:'open'});
+    overlay.append(host.shadowRoot.querySelector('style').cloneNode(true));
+    const box = document.createElement('dialog');
+    box.setAttribute('aria-label','Criar OS');
+    overlay.append(box);
+    document.body.append(panel);
+    box.addEventListener('cancel', close);
     box.innerHTML = '<form><strong>Criar OS</strong><label>Cliente<input name="client" required maxlength="90"></label><label>Telefone com DDD<input name="phone" type="tel" required></label><label>Serviço<select required disabled></select></label><small>Status inicial · Aguardando o cliente</small><p role="status">Buscando serviços…</p><footer><button type="button">Fechar</button><button class="primary" type="submit" disabled>Criar OS</button></footer></form>';
     const form = box.querySelector('form'), service = form.querySelector('select');
     const submit = form.querySelector('[type=submit]'), info = form.querySelector('p');
     form.elements.client.value = c.name;
     form.elements.phone.value = c.phone;
+    box.showModal();
     const pos = trigger.getBoundingClientRect();
-    form.style.top = Math.min(pos.bottom + 6, Math.max(4, innerHeight-365)) + 'px';
-    form.style.left = Math.max(4, Math.min(pos.left, innerWidth-314)) + 'px';
+    box.style.top = Math.min(pos.bottom + 6, Math.max(4, innerHeight-365)) + 'px';
+    box.style.left = Math.max(4, Math.min(pos.left, innerWidth-314)) + 'px';
     const requestId = crypto.randomUUID();
     form.querySelector('[type=button]').onclick = close;
     try {
@@ -66,9 +72,9 @@
     if (host?.parentElement === c.header) return;
     host = document.createElement('div');
     const root = host.attachShadow({mode:'open'});
-    root.innerHTML = '<style>:host{display:inline-flex;align-items:center;font:14px system-ui;color:#21192d}button,input,select{font:inherit}button{border:0;border-radius:8px;padding:7px 12px;cursor:pointer}.primary{background:#702fbd;color:white;font-weight:650}button:disabled{opacity:.55}form{position:fixed;z-index:2147483647;box-sizing:border-box;width:min(305px,96vw);max-height:90vh;overflow:auto;padding:16px;border:1px solid #ddd;border-radius:14px;background:white;color:#21192d;box-shadow:0 8px 30px #0003;display:grid;gap:9px}strong{font-size:18px}label{display:grid;gap:3px;font-size:13px}input,select{border:1px solid #bbb;border-radius:6px;padding:6px;color:#21192d;background:white}p{margin:0;font-size:13px}footer{display:flex;justify-content:flex-end;gap:8px}</style><button class="primary" type="button">+ Criar OS</button>';
+    root.innerHTML = '<style>:host{display:inline-flex;align-items:center;font:14px system-ui;color:#21192d}button,input,select{font:inherit}button{border:0;border-radius:8px;padding:7px 12px;cursor:pointer}.primary{background:#702fbd;color:white;font-weight:650}button:disabled{opacity:.55}dialog{position:fixed;margin:0;padding:0;border:0;inset:auto;background:transparent;overflow:visible;color:#21192d}dialog::backdrop{background:#0003}form{box-sizing:border-box;width:min(305px,96vw);max-height:90vh;overflow:auto;padding:16px;border:1px solid #ddd;border-radius:14px;background:white;color:#21192d;box-shadow:0 8px 30px #0003;display:grid;gap:9px}strong{font-size:18px}label{display:grid;gap:3px;font-size:13px}input,select{border:1px solid #bbb;border-radius:6px;padding:6px;color:#21192d;background:white}p{margin:0;font-size:13px}footer{display:flex;justify-content:flex-end;gap:8px}</style><button class="primary" type="button">+ Criar OS</button>';
     const b = root.querySelector('button');
-    b.onclick = () => open(b);
+    b.onclick = event => { event.stopPropagation(); open(b); };
     c.header.append(host);
   }
   let queued = false;
