@@ -1362,30 +1362,15 @@ function cancelContact(id,eventId){
  if(contactSort&&page==='os')refreshOrdersList({skipPanorama:true});
  notify('Registro de contato cancelado.');
 }
-async function v28LaunchWhatsApp(p, msg = '') {
- if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-  const text = msg ? '?text=' + encodeURIComponent(msg) : '';
-  window.open('https://wa.me/' + p.international + text, '_blank', 'noopener,noreferrer');
-  return true;
- }
- try {
-  const result = await chrome.runtime.sendMessage('akblplmdipdjinohhnalkmdineponono', {
-   action: 'open-chat', phone: p.international, text: msg
-  });
-  if (result?.ok) return true;
-  notify('Deixe o WhatsApp Web aberto neste navegador e tente novamente.');
- } catch {
-  notify('Instale a extensão ZAP da gráfica neste navegador e atualize o sistema.');
- }
- return false;
-}
+function v28LaunchWhatsApp(p,msg=''){const suffix=msg?'&text='+encodeURIComponent(msg):'';if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){window.open('https://wa.me/'+p.international+(msg?'?text='+encodeURIComponent(msg):''),'_blank','noopener,noreferrer');return;}window.location.href='whatsapp://send?phone='+p.international+suffix;}
 function v28CloseWhatsAppMenus(){document.querySelectorAll('.v28-wa-menu').forEach(m=>m.remove());document.querySelectorAll('.v28-wa-trigger[aria-expanded=true]').forEach(b=>b.setAttribute('aria-expanded','false'));}
 function v21OpenWhatsApp(id,element){
  const o=db.orders.find(x=>String(x.id)===String(id)),p=v21PhoneInfo(o?.phone);
  if(!p.valid){notify('Cadastre um telefone válido para abrir a conversa.');return;}
- const openConversation=async()=>{
+ const openConversation=()=>{
   v28CloseWhatsAppMenus();
-  if(await v28LaunchWhatsApp(p)) recordContact(id);
+  recordContact(id);
+  v28LaunchWhatsApp(p);
  };
  if(!v28PickupReady(o)||!element){openConversation();return;}
  const wasOpen=element.getAttribute('aria-expanded')==='true';v28CloseWhatsAppMenus();if(wasOpen)return;
@@ -1399,7 +1384,7 @@ function v21OpenWhatsApp(id,element){
  v18AddHistory(current,'Aviso de retirada confirmado','Envio confirmado manualmente pelo usuário.','whatsapp-retirada');v28PickupPending.delete(String(id));persist();v28CloseWhatsAppMenus();
  refreshContactControl(current);document.querySelectorAll('.v28-wa-label').forEach(el=>{if(el.dataset.id===String(id))el.textContent=v28PickupLabel(current);});if((v28PickupSort||contactSort)&&page==='os')refreshOrdersList({skipPanorama:true});notify('Aviso registrado. Confira a sincronização na nuvem.');});
  add('Não enviei',()=>{v28PickupPending.delete(String(id));v28CloseWhatsAppMenus();});};
- add(v28PickupLast(o)?'Reenviar aviso de retirada':'Avisar retirada',async()=>{if(v28PickupLast(o)&&!window.confirm('Já existe um aviso registrado. Deseja preparar outro?'))return;if(await v28LaunchWhatsApp(p,v28PickupText())){v28PickupPending.set(String(id),{phone:p.international});showConfirmation();}});
+ add(v28PickupLast(o)?'Reenviar aviso de retirada':'Avisar retirada',()=>{if(v28PickupLast(o)&&!window.confirm('Já existe um aviso registrado. Deseja preparar outro?'))return;v28PickupPending.set(String(id),{phone:p.international});showConfirmation();v28LaunchWhatsApp(p,v28PickupText());});
  if(v28PickupPending.get(String(id))?.phone===p.international)add('Confirmar aviso anterior',showConfirmation);
  menu.querySelector('button')?.focus();
 }
