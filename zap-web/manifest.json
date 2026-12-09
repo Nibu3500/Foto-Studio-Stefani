@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Foto Studio Stefani • Conversa no WhatsApp Web",
+  "version": "1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAw+BpV9o1KkJpfaxbtcMiRSRBZSOUA9ZAjD5P6kONzy2POx3BA0osWlViK3+sraEn3kjE3t31sg6NR/U0bjyXVD3qwrAvaySWGawerDxAnVS+ZV2efT7mQKv/CAFSTSl8nyfT43AoLisfGf8ZgMg6JFbJ5bQmWc4b1sdMWnnh9eE6dT+JEM8O8fbpgADCSXdUgjUwnXmDaQ+JG+EPK8UXri/ihqq7+GOV0XYqq3btAhfDi9+pLDyTP0aD7QyRp++fRHm2P/8mCM0UDYusY4QJsoEoG6wFMv+rpSVJuqCb0OyDXX7VSTUkkAHuLtAux/ilCRklhaHwgwakRS9MAu/7ZwIDAQAB",
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "host_permissions": [
+    "https://web.whatsapp.com/*"
+  ],
+  "externally_connectable": {
+    "matches": [
+      "https://nibu3500.github.io/*",
+      "https://grafica-foto-studio-stefani.firebaseapp.com/*",
+      "https://grafica-foto-studio-stefani.web.app/*"
+    ]
+  }
+}
