@@ -1362,7 +1362,27 @@ function cancelContact(id,eventId){
  if(contactSort&&page==='os')refreshOrdersList({skipPanorama:true});
  notify('Registro de contato cancelado.');
 }
-function v28LaunchWhatsApp(p,msg=''){const suffix=msg?'&text='+encodeURIComponent(msg):'';if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){window.open('https://wa.me/'+p.international+(msg?'?text='+encodeURIComponent(msg):''),'_blank','noopener,noreferrer');return;}window.open('https://web.whatsapp.com/send?phone='+p.international+suffix,'_blank','noopener,noreferrer');}
+let whatsappWebTab = null;
+function v28LaunchWhatsApp(p, msg = '') {
+ const phone = p.international;
+ if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+  const text = msg ? '?text=' + encodeURIComponent(msg) : '';
+  window.open('https://wa.me/' + phone + text, '_blank', 'noopener,noreferrer');
+  return;
+ }
+ const url = 'https://web.whatsapp.com/send?phone=' + phone + (msg ? '&text=' + encodeURIComponent(msg) : '');
+ if (whatsappWebTab && !whatsappWebTab.closed) {
+  try {
+   whatsappWebTab.location.href = url;
+   whatsappWebTab.focus();
+   return;
+  } catch {
+   whatsappWebTab = null;
+  }
+ }
+ whatsappWebTab = window.open(url, 'stefaniWhatsAppWeb');
+ if (whatsappWebTab) whatsappWebTab.focus();
+}
 function v28CloseWhatsAppMenus(){document.querySelectorAll('.v28-wa-menu').forEach(m=>m.remove());document.querySelectorAll('.v28-wa-trigger[aria-expanded=true]').forEach(b=>b.setAttribute('aria-expanded','false'));}
 function v21OpenWhatsApp(id,element){
  const o=db.orders.find(x=>String(x.id)===String(id)),p=v21PhoneInfo(o?.phone);
