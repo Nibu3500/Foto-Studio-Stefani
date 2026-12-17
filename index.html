@@ -612,6 +612,16 @@ html[data-theme=dark] .wa-contact summary[data-level="overdue"]{color:#ff959d}
 .v22-stock-pack-summary b{font-size:13px}
 .v22-stock-pack-summary small{color:var(--muted)}
 @media(max-width:600px){.v22-install-radio{flex:1 1 145px;justify-content:center}}
+.p3open[hidden]{display:none!important}.p3open{margin-top:6px}
+dialog.p3preview{padding:0;border:0;border-radius:20px;max-height:92dvh;width:min(840px,94vw);max-width:94vw;background:var(--bg);color:var(--ink);box-shadow:0 25px 90px #05142c55}
+.p3preview::backdrop{background:#07172db3}
+.p3head,.p3tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.p3head{justify-content:space-between;padding:16px 22px;font-size:19px;border-bottom:1px solid var(--line)}
+.p3grid,.p3fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.p3grid{padding:20px}.p3machine{border-radius:16px;background:linear-gradient(140deg,#f5fbff,#dfedf3);color:#14344a;padding:20px;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.p3machine small{letter-spacing:2px;color:#08775f;font-weight:800}.p3machine h2{margin:6px 0 10px;font-size:24px}.p3machine svg{width:100%;max-height:305px}.p3machine span{font-size:12px;margin-top:12px}
+.p3data{display:grid;gap:14px;min-width:0}.p3data textarea{resize:vertical;width:100%;min-height:90px}.p3fields{gap:12px}.p3fields label{font-size:13px;font-weight:600;min-width:0}.p3fields input{margin-top:5px;width:100%}.p3data output{font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+@media(max-width:690px){.p3grid{grid-template-columns:1fr;padding:12px}.p3machine{padding:10px}.p3machine svg{max-height:150px}.p3machine h2{font-size:18px}.p3head{position:sticky;top:0;background:var(--bg);z-index:2}}
 </style>
 
 <style>
@@ -1452,8 +1462,19 @@ function v21QueueInstallerReminder(o,previous){if(!o||!['Retirar e pagar','Retir
 
 function oTotalPlaceholder(v){return Math.round(v*.6*100)/100;}
 
-function blank(){return {demo:false,alerts:{dismissed:{},snoozed:{}},settings:{alerts:{...alertDefaults},useAutoConsumption:false,stockDeductionEnabled:true,theme:'light',autoNext:true,fees:{...methodsDefault},statuses:[...statusesDefault],services:[],serviceMaterials:{}},orders:[],materials:[],purchases:[],expenses:[],movements:[],processes:[],finishes:[],lots:[],processRuns:[],productionLogs:[],materialMerges:[],scraps:[],stockPendings:[],cashChecks:[],cashTransfers:[]}}
-function normalize(raw){if(!raw||typeof raw!=='object'||!Array.isArray(raw.orders)||!Array.isArray(raw.materials)||!Array.isArray(raw.purchases)||!Array.isArray(raw.expenses))throw Error('Arquivo não contém os dados esperados.');const def=blank();return {...def,...raw,alerts:{...def.alerts,...(raw.alerts||{}),dismissed:{...(raw.alerts?.dismissed||{})},snoozed:{...(raw.alerts?.snoozed||{})}},settings:{...def.settings,...(raw.settings||{}),stockDeductionEnabled:raw.settings?.stockDeductionEnabled!==false,alerts:{...alertDefaults,...(raw.settings?.alerts||{})},fees:{...def.settings.fees,...(raw.settings?.fees||{})},statuses:orderedStatuses([...new Set(['Aguardando cliente',...(Array.isArray(raw.settings?.statuses)&&raw.settings.statuses.length?raw.settings.statuses:def.settings.statuses)])]),services:Array.isArray(raw.settings?.services)&&raw.settings.services.length?raw.settings.services:def.settings.services,serviceMaterials:raw.settings?.serviceMaterials&&typeof raw.settings.serviceMaterials==='object'&&!Array.isArray(raw.settings.serviceMaterials)?raw.settings.serviceMaterials:{}},movements:Array.isArray(raw.movements)?raw.movements:[],processes:Array.isArray(raw.processes)?raw.processes:[],finishes:Array.isArray(raw.finishes)?raw.finishes:[],lots:Array.isArray(raw.lots)?raw.lots:[],productionLogs:Array.isArray(raw.productionLogs)?raw.productionLogs:[],materialMerges:Array.isArray(raw.materialMerges)?raw.materialMerges:[],processRuns:Array.isArray(raw.processRuns)?raw.processRuns:[],scraps:Array.isArray(raw.scraps)?raw.scraps:[],stockPendings:Array.isArray(raw.stockPendings)?raw.stockPendings:[],cashChecks:Array.isArray(raw.cashChecks)?raw.cashChecks:[],cashTransfers:Array.isArray(raw.cashTransfers)?raw.cashTransfers:[]};}
+function blank(){return {demo:false,alerts:{dismissed:{},snoozed:{}},settings:{alerts:{...alertDefaults},useAutoConsumption:false,stockDeductionEnabled:true,theme:'light',autoNext:true,fees:{...methodsDefault},statuses:[...statusesDefault],services:['Impressão 3D'],print3DServiceAdded:true,serviceMaterials:{}},orders:[],materials:[],purchases:[],expenses:[],movements:[],processes:[],finishes:[],lots:[],processRuns:[],productionLogs:[],materialMerges:[],scraps:[],stockPendings:[],cashChecks:[],cashTransfers:[]}}
+function servicesWithPrint3D(raw){
+ const settings=raw.settings||{};
+ const services=Array.isArray(settings.services)?[...settings.services]:[];
+ if(settings.print3DServiceAdded)return services;
+ const matches=name=>normalizedSearch(name)==='impressao 3d';
+ if(!services.some(matches)&&!Object.keys(settings.renamedServices||{}).some(matches)){
+  const existing=raw.orders.flatMap(orderServices).find(matches);
+  services.push(existing||'Impressão 3D');
+ }
+ return services;
+}
+function normalize(raw){if(!raw||typeof raw!=='object'||!Array.isArray(raw.orders)||!Array.isArray(raw.materials)||!Array.isArray(raw.purchases)||!Array.isArray(raw.expenses))throw Error('Arquivo não contém os dados esperados.');const def=blank();return {...def,...raw,alerts:{...def.alerts,...(raw.alerts||{}),dismissed:{...(raw.alerts?.dismissed||{})},snoozed:{...(raw.alerts?.snoozed||{})}},settings:{...def.settings,...(raw.settings||{}),stockDeductionEnabled:raw.settings?.stockDeductionEnabled!==false,alerts:{...alertDefaults,...(raw.settings?.alerts||{})},fees:{...def.settings.fees,...(raw.settings?.fees||{})},statuses:orderedStatuses([...new Set(['Aguardando cliente',...(Array.isArray(raw.settings?.statuses)&&raw.settings.statuses.length?raw.settings.statuses:def.settings.statuses)])]),services:servicesWithPrint3D(raw),print3DServiceAdded:true,serviceMaterials:raw.settings?.serviceMaterials&&typeof raw.settings.serviceMaterials==='object'&&!Array.isArray(raw.settings.serviceMaterials)?raw.settings.serviceMaterials:{}},movements:Array.isArray(raw.movements)?raw.movements:[],processes:Array.isArray(raw.processes)?raw.processes:[],finishes:Array.isArray(raw.finishes)?raw.finishes:[],lots:Array.isArray(raw.lots)?raw.lots:[],productionLogs:Array.isArray(raw.productionLogs)?raw.productionLogs:[],materialMerges:Array.isArray(raw.materialMerges)?raw.materialMerges:[],processRuns:Array.isArray(raw.processRuns)?raw.processRuns:[],scraps:Array.isArray(raw.scraps)?raw.scraps:[],stockPendings:Array.isArray(raw.stockPendings)?raw.stockPendings:[],cashChecks:Array.isArray(raw.cashChecks)?raw.cashChecks:[],cashTransfers:Array.isArray(raw.cashTransfers)?raw.cashTransfers:[]};}
 function hasExcelDebtWarning(o){
  const x=o.excelImport||{},values=x.values||{};
  const strip=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -3146,7 +3167,7 @@ function newOS(id,addItem=false){
  </div>
  <div class="os-v23-item-fields" ${isClosed?'hidden':''}>
  <div class="formgrid os-v23-service-grid">
- ${field('Tipo de serviço *',`<div class="v20-service-combo"><input class="input v6-i-service" autocomplete="off" spellcheck="true" required placeholder="Digite para localizar ou corrigir..." value="${safe(i.service||'')}"><div class="v20-service-suggest" hidden></div></div>`,true)}
+ ${field('Tipo de serviço *',`<div class="v20-service-combo"><input class="input v6-i-service" autocomplete="off" spellcheck="true" required placeholder="Digite para localizar ou corrigir..." value="${safe(i.service||'')}"><div class="v20-service-suggest" hidden></div><button type="button" class="button soft small p3open" ${isPrint3D(i.service)?'':'hidden'}>Prévia da Bambu A1</button></div>`,true)}
  ${field('Descrição (opcional)',`<input class="input v6-i-desc" maxlength="150" value="${safe(i.description||'')}" placeholder="Ex.: banner promocional">`,true)}
  ${field('Quantidade',`<input type="number" class="input v6-i-qty" min="0.001" step="any" value="${safe(i.quantity||1)}" required>`)}
  ${field('Largura (cm)',`<input type="number" class="input v6-i-width" min="0" step="0.1" value="${i.widthCm??''}">`)}
@@ -3500,7 +3521,10 @@ function newOS(id,addItem=false){
    const wrap=suggestion.closest('.v20-service-combo');if(!wrap)return;
    const input=wrap.querySelector('.v6-i-service');input.value=suggestion.dataset.service;
    wrap.querySelector('.v20-service-suggest').hidden=true;
+   const preview=wrap.querySelector('.p3open');
+   if(preview)preview.hidden=!isPrint3D(input.value);
    collectItems();updateTotals();
+   if(isPrint3D(input.value))openPrint3D();
   }
  });
  $('#v6ItemList').addEventListener('focusin',e=>{if(e.target.classList.contains('v6-i-service'))v23ServiceSuggestions(e.target);});
@@ -4532,8 +4556,82 @@ function v17ServiceCards(){
   const matchesFilter=v17Filter==='all'||(v17Filter==='active'&&!v17DisabledService(n))||(v17Filter==='inactive'&&v17DisabledService(n))||(v17Filter==='needs-finish'&&v27FinishState(n)!=='not-needed')||(v17Filter==='missing-finish'&&v27FinishState(n)==='missing')||(v17Filter==='no-finish-needed'&&v27FinishState(n)==='not-needed');
   return matchesSearch&&matchesFilter;
  });
- return filtered.map(n=>{const models=db.finishes.filter(f=>!f.archived&&v16ModelMatches(f,n)),disabled=v17DisabledService(n),finishState=v27FinishState(n);return `<article class="v16-card ${disabled?'v16-inactive':''}"><div class="v16-cardhead"><span class="v16-symbol">▧</span><div class="v16-grow"><h3>${safe(n)}</h3><span class="pill ${disabled?'grey':'green'}">${disabled?'Inativo':'Ativo'}</span><div class="v16-caption">${models.length} acabamento(s) vinculado(s)${finishState==='missing'?' · ⚠ Sem acabamento configurado':finishState==='not-needed'?' · Não precisa de acabamento':''}</div>${v25ServiceMaterialBadge(n)}<div class="v16-tags">${models.slice(0,4).map(f=>`<span class="v16-tag">${safe(f.name)}</span>`).join('')}${models.length>4?`<span class="v16-tag">+${models.length-4}</span>`:''}</div></div><div class="v16-actions"><button class="button small soft" data-action="v17-open-service" data-id="${safe(n)}">⚙ Abrir</button><button class="button small" data-action="v17-rename-service" data-id="${safe(n)}">✎ Renomear</button><button class="button small" data-action="v17-toggle-service" data-id="${safe(n)}">${disabled?'Reativar':'Desativar'}</button><button class="button small danger" data-action="v17-delete-service" data-id="${safe(n)}">Excluir</button></div></div></article>`;}).join('')||'<p class="v16-blank">Nenhum serviço encontrado. Use a pesquisa ou cadastre um novo.</p>';}
-function v17ServiceDetail(){const n=v17Focus,models=db.finishes.filter(f=>!f.archived&&v16ModelMatches(f,n));return `${heading('Serviço: '+safe(n),'Gerencie aqui os acabamentos disponíveis para este serviço.')}<div class="v16-hero"><div><h2>▤ ${safe(n)}</h2><p>As medidas variam em cada OS. Os modelos abaixo são reutilizados em pedidos diferentes.</p><label class="v20-check-row"><input type="checkbox" id="v20ServiceFinish" ${v20ServiceRequirements()[n]!==false?'checked':''}> Este tipo de serviço normalmente necessita acabamento</label><small class="v20-subtle">O padrão é necessitar acabamento. Desmarque para este serviço ou altere na OS.</small></div><div class="v16-actions"><button class="button" data-action="v17-back">← Serviços</button><button class="button soft" data-action="v17-attach">＋ Vincular existente</button><button class="button primary" data-action="v17-new-finish">＋ Novo acabamento</button></div></div><section class="v16-panel" style="margin:0 0 16px"><h3>Material principal do serviço</h3>${v25ServiceMaterialFields("v25Detail",v25ServiceMaterialConfig(n))}<button type="button" class="button primary" data-action="v25-save-service-material">✓ Salvar material padrão</button><p class="v16-caption" style="margin-top:8px">Novas OS usam esse padrão. OS antigas e baixas já confirmadas não são alteradas.</p></section><div class="v17-detail"><div class="v16-cardlist">${v16FinishCards(models)}</div><aside class="v16-panel"><h3>Acabamentos vinculados</h3><p class="v16-side-note">O tipo de serviço restringe os acabamentos apresentados na OS. Clique em editar para mudar materiais, regras e vínculos.</p><div class="v16-warning">Um mesmo acabamento pode servir a vários serviços. Alterar um modelo afeta as próximas OS que o utilizarem; os pedidos já confirmados mantêm seu histórico.</div><button class="button soft" style="margin-top:14px;width:100%" data-action="v17-library">Ver todos os modelos</button></aside></div>`;}
+ return filtered.map(n=>{const models=db.finishes.filter(f=>!f.archived&&v16ModelMatches(f,n)),disabled=v17DisabledService(n),finishState=v27FinishState(n);return `<article class="v16-card ${disabled?'v16-inactive':''}"><div class="v16-cardhead"><span class="v16-symbol">▧</span><div class="v16-grow"><h3>${safe(n)}</h3><span class="pill ${disabled?'grey':'green'}">${disabled?'Inativo':'Ativo'}</span><div class="v16-caption">${models.length} acabamento(s) vinculado(s)${finishState==='missing'?' · ⚠ Sem acabamento configurado':finishState==='not-needed'?' · Não precisa de acabamento':''}</div>${v25ServiceMaterialBadge(n)}<div class="v16-tags">${models.slice(0,4).map(f=>`<span class="v16-tag">${safe(f.name)}</span>`).join('')}${models.length>4?`<span class="v16-tag">+${models.length-4}</span>`:''}</div></div><div class="v16-actions">${isPrint3D(n)?'<button type="button" class="button soft small p3open">Prévia da Bambu A1</button>':''}<button class="button small soft" data-action="v17-open-service" data-id="${safe(n)}">⚙ Abrir</button><button class="button small" data-action="v17-rename-service" data-id="${safe(n)}">✎ Renomear</button><button class="button small" data-action="v17-toggle-service" data-id="${safe(n)}">${disabled?'Reativar':'Desativar'}</button><button class="button small danger" data-action="v17-delete-service" data-id="${safe(n)}">Excluir</button></div></div></article>`;}).join('')||'<p class="v16-blank">Nenhum serviço encontrado. Use a pesquisa ou cadastre um novo.</p>';}
+function isPrint3D(name){return normalizedSearch(name)==='impressao 3d';}
+function readPrint3D(text){
+ const find=re=>text.match(re)?.[1]?.trim()||'';
+ const material=find(/\b((?:PLA|PETG|ABS|ASA|TPU|PA|PC|PVA)(?:[ -](?:Basic|Matte|Silk|HF|CF|Plus|Pro))?\+?)/i);
+ const color=find(/(?:cor|colou?r)[ \t]*[:=][ \t]*([^\n,;|·]+)/i)||find(/(#[\da-f]{6}\b|\b(?:preto|branco|amarelo|azul|verde|rosa|magenta|vermelho|cinza|laranja|roxo|black|white|yellow|blue|red|green)\b)/i);
+ const weight=find(/total[^\n]*?([\d]+(?:[.,]\d+)?)\s*g\b/i)||find(/(\d+(?:[.,]\d+)?)\s*g\b/i);
+ const time=find(/(?:tempo total|total time)[^\d\n]*(\d+\s*h\s*(?:\d+\s*m(?:in)?)?|\d+\s*m(?:in)?|\d+:\d\d(?::\d\d)?)/i)||find(/\b(\d+\s*h\s*(?:\d+\s*m(?:in)?)?|\d+\s*min|\d+:\d\d(?::\d\d)?)\b/i);
+ return [material,color,weight,time];
+}
+function openPrint3D(){
+ const d=document.createElement('dialog');
+ d.className='p3preview';
+ d.innerHTML=`<div class="p3head"><strong>Impressão 3D</strong><button type="button" class="button small" data-p3="close">Fechar ×</button></div>
+ <div class="p3grid"><section class="p3machine"><small>IMPRESSORA</small><h2>Bambu Lab A1</h2>
+ <svg viewBox="0 0 400 340" role="img" aria-label="Esquema da Bambu Lab A1 com bobina e mesa de impressão">
+ <defs>
+ <linearGradient id="p3rail"><stop stop-color="#82919d"/><stop offset=".15" stop-color="#fafcfe"/><stop offset=".7" stop-color="#dfe6eb"/><stop offset="1" stop-color="#9eabb7"/></linearGradient>
+ <linearGradient id="p3base" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#a5b4c2"/></linearGradient>
+ <pattern id="p3mesh" width="15" height="10" patternUnits="userSpaceOnUse"><path d="M0 10V0H15" fill="none" stroke="#e6c68c" stroke-width=".8"/></pattern>
+ </defs>
+ <ellipse cx="196" cy="308" rx="171" ry="15" fill="#c3d4dc"/>
+ <path d="M93 271V77Q93 29 168 59T196 154" fill="none" stroke="#647580" stroke-width="4"/>
+ <path d="M283 66V24H251" fill="none" stroke="#697783" stroke-width="9"/>
+ <rect x="215" y="7" width="51" height="41" rx="7" fill="#344556"/><rect x="221" y="10" width="39" height="35" fill="#12ad88"/>
+ <path d="M222 30Q161 -22 178 84L191 145" fill="none" stroke="#18a581" stroke-width="3"/>
+ <rect x="65" y="66" width="267" height="211" rx="12" stroke="#768696" stroke-width="23" fill="none"/>
+ <rect x="62" y="63" width="267" height="211" rx="12" stroke="url(#p3rail)" stroke-width="20" fill="none"/>
+ <rect x="49" y="111" width="293" height="28" rx="5" fill="#37434f"/>
+ <rect x="53" y="115" width="286" height="7" fill="url(#p3base)"/>
+ <path d="M40 246H345L369 286H16Z" fill="#8797a6"/>
+ <rect x="16" y="282" width="353" height="29" rx="9" fill="url(#p3base)"/>
+ <path d="M99 218H286L320 272H65Z" fill="#967247" stroke="#414951" stroke-width="6"/>
+ <path d="M99 218H286L320 272H65Z" fill="url(#p3mesh)"/>
+ <path d="M161 208L193 197L225 208V239L193 250L161 239Z" fill="#0a9a7c"/><path d="M161 208L193 219L225 208L193 197Z" fill="#52deb6"/><path d="M193 219L225 208V239L193 250Z" fill="#087760"/>
+ <rect x="159" y="103" width="68" height="74" rx="12" fill="url(#p3base)" stroke="#82919d"/>
+ <circle cx="193" cy="138" r="24" fill="#314151" stroke="white" stroke-width="3"/><circle cx="193" cy="138" r="15" fill="none" stroke="#71818d" stroke-width="6"/>
+ <path d="M178 174H208L193 194Z" fill="#384551"/>
+ <rect x="303" y="248" width="69" height="46" rx="6" fill="#1f3041" stroke="#eef4fa" stroke-width="4"/>
+ <path d="M315 260H351M315 269H337M315 279H360" stroke="#54e0bf" stroke-width="4"/>
+ <text x="37" y="302" fill="#354858" font-size="12" font-weight="bold">Bambu Lab</text></svg>
+ <span>Prévia • Sem baixa de estoque</span></section>
+ <section class="p3data"><strong>Dados do Bambu Studio</strong>
+ <textarea class="input" rows="4" maxlength="12000" aria-label="Dados do Bambu Studio" placeholder="Cole aqui o texto do fatiamento ou use o exemplo."></textarea>
+ <div class="p3tools"><button class="button small soft" data-p3="paste">Colar</button><button class="button small" data-p3="example">Usar exemplo</button><button class="button small" data-p3="clear">Limpar</button></div>
+ <div class="p3fields">${['Filamento','Cor','Peso (g)','Tempo'].map((label,i)=>'<label>'+label+'<input class="input" placeholder="'+['PLA Basic','Azul','18,5','1h 12min'][i]+'"></label>').join('')}</div>
+ <div class="p3tools"><button class="button soft" data-p3="copy">Copiar resumo</button><button class="button primary" data-p3="review">Conferir material</button></div>
+ <output aria-live="polite">Confira os dados reconhecidos e ajuste os campos. Nada será salvo.</output></section></div>`;
+ const area=d.querySelector('textarea'),out=d.querySelector('output'),fields=[...d.querySelectorAll('input')];
+ const parse=()=>{const values=readPrint3D(area.value);fields.forEach((el,i)=>el.value=values[i]);out.textContent='Confira os dados e preencha o que faltar. Nada será salvo.';};
+ area.oninput=parse;
+ fields.forEach(el=>el.oninput=()=>out.textContent='Alterações apenas na prévia.');
+ d.onkeydown=e=>{e.stopPropagation();};
+ d.onclose=()=>d.remove();
+ d.onclick=async e=>{
+  e.stopPropagation();
+  const action=e.target.closest('button')?.dataset.p3;
+  if(action==='close')return d.close();
+  if(action==='example'||action==='clear'){area.value=action==='clear'?'':'PLA Basic\nCor: Azul\nTotal: 18,5 g\nTempo total: 1h 12min';parse();}
+  if(action==='paste'){
+   try{const text=await navigator.clipboard.readText();if(text){area.value=text.slice(0,12000);parse();}else out.textContent='Copie o texto do Bambu Studio primeiro.';}
+   catch{area.focus();out.textContent='Use Ctrl+V ou toque e segure no campo para colar.';}
+  }
+  if(action==='copy'||action==='review'){
+   const [mat,color,g,time]=fields.map(el=>el.value.trim());
+   if(!mat||!color||!/^\d+([.,]\d+)?$/.test(g)||Number(g.replace(',','.'))<=0){out.textContent='Informe filamento, cor e peso em gramas maior que zero.';return;}
+   const summary=['Bambu Lab A1',mat,'Cor: '+color,g+' g',time].filter(Boolean).join(' · ');
+   out.textContent=summary+' — Prévia sem registro no estoque.';
+   if(action==='copy'){try{await navigator.clipboard.writeText(summary);out.textContent='Resumo copiado.';}catch{out.textContent=summary;const range=document.createRange();range.selectNodeContents(out);window.getSelection().removeAllRanges();window.getSelection().addRange(range);}}
+  }
+ };
+ document.body.append(d);d.showModal();
+}
+document.addEventListener('click',e=>{if(e.target.closest('.p3open')){e.preventDefault();e.stopPropagation();openPrint3D();}},true);
+document.addEventListener('input',e=>{if(e.target.matches('.v6-i-service')){const b=e.target.closest('.v20-service-combo')?.querySelector('.p3open');if(b)b.hidden=!isPrint3D(e.target.value);}});
+function v17ServiceDetail(){const n=v17Focus,models=db.finishes.filter(f=>!f.archived&&v16ModelMatches(f,n));return `${heading('Serviço: '+safe(n),'Gerencie aqui os acabamentos disponíveis para este serviço.')}<div class="v16-hero"><div><h2>▤ ${safe(n)}</h2><p>As medidas variam em cada OS. Os modelos abaixo são reutilizados em pedidos diferentes.</p><label class="v20-check-row"><input type="checkbox" id="v20ServiceFinish" ${v20ServiceRequirements()[n]!==false?'checked':''}> Este tipo de serviço normalmente necessita acabamento</label><small class="v20-subtle">O padrão é necessitar acabamento. Desmarque para este serviço ou altere na OS.</small></div><div class="v16-actions">${isPrint3D(n)?'<button type="button" class="button soft small p3open">Prévia da Bambu A1</button>':''}<button class="button" data-action="v17-back">← Serviços</button><button class="button soft" data-action="v17-attach">＋ Vincular existente</button><button class="button primary" data-action="v17-new-finish">＋ Novo acabamento</button></div></div><section class="v16-panel" style="margin:0 0 16px"><h3>Material principal do serviço</h3>${v25ServiceMaterialFields("v25Detail",v25ServiceMaterialConfig(n))}<button type="button" class="button primary" data-action="v25-save-service-material">✓ Salvar material padrão</button><p class="v16-caption" style="margin-top:8px">Novas OS usam esse padrão. OS antigas e baixas já confirmadas não são alteradas.</p></section><div class="v17-detail"><div class="v16-cardlist">${v16FinishCards(models)}</div><aside class="v16-panel"><h3>Acabamentos vinculados</h3><p class="v16-side-note">O tipo de serviço restringe os acabamentos apresentados na OS. Clique em editar para mudar materiais, regras e vínculos.</p><div class="v16-warning">Um mesmo acabamento pode servir a vários serviços. Alterar um modelo afeta as próximas OS que o utilizarem; os pedidos já confirmados mantêm seu histórico.</div><button class="button soft" style="margin-top:14px;width:100%" data-action="v17-library">Ver todos os modelos</button></aside></div>`;}
 function v17LibraryPage(){const all=db.finishes.filter(f=>!f.archived&&normalizedSearch(f.name+' '+(f.services||[]).join(' ')).includes(normalizedSearch(v17Search))&&(v17Filter==='all'||(v17Filter==='active')===(f.active!==false))).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));return `${heading('Biblioteca de acabamentos','Modelos reutilizáveis, com regras de consumo configuradas uma única vez.')}<div class="v16-hero"><div><h2>✂ Modelos cadastrados</h2><p>Vincule um modelo aos serviços que precisar, sem recriar as mesmas regras.</p></div><div class="v16-actions"><button class="button" data-action="v17-library-back">← Serviços</button><button class="button primary" data-action="v16-new-finish">＋ Novo acabamento</button></div></div><input class="input" type="search" id="v17SearchLibrary" placeholder="Pesquisar acabamento ou serviço..." value="${safe(v17Search)}" style="margin-bottom:12px"><div class="v17-card-area" id="v17LibraryList">${v16FinishCards(all)}</div>`;}
 function v16ServicesPage(){if(v17Focus)return v17ServiceDetail();if(v17ShowLibrary)return v17LibraryPage();return `${heading('Serviços e acabamentos','Cadastre serviços, vincule modelos de acabamento e configure consumo uma única vez.')}<div class="v16-hero"><div><h2>▤ Seus serviços</h2><p>Escolha um serviço para configurar seus acabamentos. Os tamanhos e quantidades vêm de cada OS.</p></div><div class="v16-actions"><button class="button soft" data-action="v17-library">✂ Modelos de acabamento</button><button class="button primary" data-action="v16-new-service">＋ Novo serviço</button></div></div><div class="v17-searchbar"><input class="input" type="search" id="v17SearchService" placeholder="Pesquisar serviço ou acabamento vinculado..." value="${safe(v17Search)}">${v17StatusPills()}</div><p class="v16-caption" style="margin:0 0 13px">“Precisam de acabamento” inclui todos os serviços marcados para essa etapa, com ou sem modelo vinculado. “Sem acabamento configurado” mostra apenas os que ainda não possuem modelo ativo. “Não precisam de acabamento” mostra os dispensados dessa etapa.</p><div id="v17ServicesList" class="v16-cardlist">${v17ServiceCards()}</div>`;}
 
