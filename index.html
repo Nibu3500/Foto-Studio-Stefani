@@ -3640,14 +3640,18 @@ function changeCompletionDate(id,date){
 function editNext(id){const o=db.orders.find(x=>x.id===id);if(!o)return;showModal(`Próxima etapa da OS #${o.number}`,`<div class="formgrid">${field('Próxima etapa',inp('manualNext',next(o),'text','maxlength="100"'),true)}<div class="field full"><label class="toggle"><input id="nextAuto" type="checkbox" ${!o.manualNext&&db.settings.autoNext?'checked':''} /> Usar sugestão automática</label></div></div>`,()=>{const manual=!$('#nextAuto').checked;if(manual&&!value('manualNext').trim()){notify('Escreva a próxima etapa ou use a opção automática.');return false}o.manualNext=manual;o.next=manual?value('manualNext').trim():'';return true})}
 // Regras de medida: quantidades no cadastro, dimensões no registro da compra.
 const MATERIAL_UNITS=['un','m','m²','folha','mL','g','rolo','pacote','caixa'];
-const UNIT_NAMES={'un':'unidades','m':'metros lineares','m²':'metros quadrados','folha':'folhas','mL':'mililitros','rolo':'rolos','pacote':'pacotes','caixa':'caixas','kg':'quilos (legado)','litro':'litros (legado)'};
+const UNIT_NAMES={'g':'gramas','un':'unidades','m':'metros lineares','m²':'metros quadrados','folha':'folhas','mL':'mililitros','rolo':'rolos','pacote':'pacotes','caixa':'caixas','kg':'quilos (legado)','litro':'litros (legado)'};
 const unitName=u=>UNIT_NAMES[u]||u;
-function purchaseModes(mat){if(mat?.packageContent&&mat?.packageUnit&&['un','pacote','caixa'].includes(mat.unit))return [mat.storageType==='caixa'?'Caixas fechadas':'Pacotes fechados'];switch(mat?.unit){case 'm²':return ['Metragem avulsa','Rolo fechado','Peça / folha avulsa','Área direta (m²)'];case 'm':return ['Metragem avulsa','Rolo fechado'];case 'rolo':return ['Rolo fechado'];case 'mL':return ['Volume informado em mL','Volume informado em litros'];default:return ['Unidades avulsas']}}
-function purchaseCalculation(mat,mode,qty,width,length){
+function purchaseModes(mat){if(mat?.packageContent&&mat?.packageUnit&&['un','pacote','caixa'].includes(mat.unit))return [mat.storageType==='caixa'?'Caixas fechadas':'Pacotes fechados'];switch(mat?.unit){case 'g':return mat.category==='Filamentos 3D'?['Rolos de filamento','Peso em gramas']:['Peso em gramas','Rolos de filamento'];case 'm²':return ['Metragem avulsa','Rolo fechado','Peça / folha avulsa','Área direta (m²)'];case 'm':return ['Metragem avulsa','Rolo fechado'];case 'rolo':return ['Rolo fechado'];case 'mL':return ['Volume informado em mL','Volume informado em litros'];default:return ['Unidades avulsas']}}
+function purchaseCalculation(mat,mode,qty,width,length,kg){
  if(!mat)return {error:'Selecione um material.'};
  if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(width)||width<0||!Number.isFinite(length)||length<0)return {error:'Informe uma quantidade e medidas válidas.'};
  let stockQty=qty,area=0,linear=0,requiresWidth=false,requiresLength=false;
- if(mode==='Rolo fechado'){requiresWidth=true;requiresLength=true;linear=qty*length;area=linear*width/100;
+ if(mode==='Rolos de filamento'){
+  if(mat.unit!=='g'||!Number.isInteger(qty)||!Number.isFinite(kg)||kg<=0||kg>1000)return {error:'Informe rolos inteiros e o peso líquido de cada rolo em kg.'};
+  stockQty=qty*Math.round(kg*1000000)/1000;
+  if(stockQty>10000000)return {error:'Verifique o peso total da compra.'};
+ }else if(mode==='Rolo fechado'){requiresWidth=true;requiresLength=true;linear=qty*length;area=linear*width/100;
   if(mat.unit==='m')stockQty=linear;else if(mat.unit==='m²')stockQty=area;
  }else if(mode==='Peça / folha avulsa'){requiresWidth=true;requiresLength=true;linear=qty*length;area=linear*width/100;if(mat.unit==='m²')stockQty=area;
  }else if(mode==='Metragem avulsa'){linear=qty;if(mat.unit==='m²'){requiresWidth=true;area=qty*width/100;stockQty=area;}
@@ -3663,12 +3667,14 @@ function newPurchase(preselect='',initial={},editId=''){
  const old=editId?db.purchases.find(p=>p.id===editId):null;
  if(editId&&!old){notify('Compra não encontrada.');return}
  const sorted=db.materials.filter(m=>!m.archived).sort((a,b)=>(!!b.favorite)-(!!a.favorite)||String(a.name).localeCompare(String(b.name),'pt-BR'));
- const s=old?{supplier:old.supplier,date:old.date,mode:old.mode,qty:old.qty,width:old.widthCm,length:old.lengthM,totalPrice:totalPurchase(old),paid:old.paid,paymentMethod:old.paymentMethod||'',received:old.received,paidAt:old.paidAt||''}:initial||{};
+ let filamentDraft=null;
+ const s=old?{kg:old.filamentKg,supplier:old.supplier,date:old.date,mode:old.mode,qty:old.qty,width:old.widthCm,length:old.lengthM,totalPrice:totalPurchase(old),paid:old.paid,paymentMethod:old.paymentMethod||'',received:old.received,paidAt:old.paidAt||''}:initial||{};
  const selected=preselect||old?.materialId||sorted.find(m=>!m.hidden)?.id||sorted[0]?.id||'';
- const materialSelect=`<input class="input" type="search" id="pSearch" placeholder="Digite: adesivo, lona, refletivo..." autocomplete="off"><select class="select" id="pMaterial" size="5" style="margin-top:7px;min-height:120px">${sorted.filter(m=>!m.hidden||m.id===selected).map(m=>`<option value="${safe(m.id)}" ${m.id===selected?'selected':''}>${m.favorite?'★ ':''}${safe(m.name)} · ${safe(m.unit)}${m.hidden?' (oculto)':''}</option>`).join('')}</select>${!old?'<button class="button small soft" type="button" id="pCreateMaterial" style="margin-top:8px">＋ Novo material sem sair da compra</button>':''}`;
- const body=`<div class="formgrid">${field('Fornecedor *',inp('pSupplier',s.supplier||'','text','required maxlength="100"'))}${field('Data',inp('pDate',s.date||today(),'date','required'))}${field('Encontrar material',materialSelect,true)}${field('Forma da compra',sel('pMode',[...new Set([...purchaseModes(db.materials.find(m=>m.id===selected)),...(old?.mode?[old.mode]:[])])],s.mode))}${field('Quantidade',inp('pQty',s.qty??'','number','min="0.001" max="10000000" step="0.001" required'))}<div class="field" id="pWidthField"><label>Largura (cm)</label>${inp('pWidth',s.width??'','number','min="0" max="100000" step="0.1"')}</div><div class="field" id="pLengthField"><label>Comprimento por rolo/peça (m)</label>${inp('pLength',s.length??'','number','min="0" max="100000" step="0.001"')}</div>${field('Valor TOTAL da compra (R$) *',inp('pTotalPrice',s.totalPrice??'','number','min="0.01" max="100000000" step="0.01" required'))}${field('Forma de pagamento',v18PaymentSelect('pPaymentMethod',s.paymentMethod||''))}${field('Data em que pagou (opcional)',inp('pPaidAt',s.paidAt||'','date'))}<div class="field full"><label class="toggle"><input type="checkbox" id="pPaid" ${s.paid?'checked':''}> Compra já paga</label></div><div class="field full"><label class="toggle"><input type="checkbox" id="pReceived" ${s.received?'checked':''}> Material já recebido</label></div><div class="field full"><div id="pPreview" class="notice" aria-live="polite" style="display:block;line-height:1.7;margin:0"></div></div><div class="field full"><small class="hintline" id="pStockNote"></small></div></div>`;
+ const materialSelect=`<input class="input" type="search" id="pSearch" placeholder="Digite: adesivo, lona, refletivo..." autocomplete="off"><select class="select" id="pMaterial" size="5" style="margin-top:7px;min-height:120px">${sorted.filter(m=>!m.hidden||m.id===selected).map(m=>`<option value="${safe(m.id)}" ${m.id===selected?'selected':''}>${m.favorite?'★ ':''}${safe(m.name)} · ${safe(m.unit)}${m.hidden?' (oculto)':''}</option>`).join('')}</select>${!old?'<button class="button small soft" type="button" id="pCreateMaterial" style="margin-top:8px">＋ Novo material sem sair da compra</button> <button class="button small primary" type="button" id="pNewFilament">＋ Novo filamento</button><div id="pFilamentEntry" hidden><label>Tipo de filamento<input id="pFilType" class="input" maxlength="45" placeholder="PLA"></label><label>Cor<input id="pFilColor" class="input" maxlength="45" placeholder="Preto"></label><button type="button" class="button soft" id="pFilUse">Usar na compra</button><small class="hintline">O cadastro será salvo ao confirmar a compra.</small></div>':''}`;
+ const body=`<div class="formgrid">${field('Fornecedor *',inp('pSupplier',s.supplier||'','text','required maxlength="100"'))}${field('Data',inp('pDate',s.date||today(),'date','required'))}${field('Encontrar material',materialSelect,true)}${field('Forma da compra',sel('pMode',[...new Set([...purchaseModes(db.materials.find(m=>m.id===selected)),...(old?.mode?[old.mode]:[])])],s.mode))}${field('Quantidade',inp('pQty',s.qty??'','number','min="0.001" max="10000000" step="0.001" required'))}<div class="field" id="pKgField"><label>Peso líquido por rolo (kg)</label>${inp('pFilKg',s.kg??1,'number','min="0.001" max="1000" step="0.001"')}<small>1 kg = 1.000 g</small></div><div class="field" id="pWidthField"><label>Largura (cm)</label>${inp('pWidth',s.width??'','number','min="0" max="100000" step="0.1"')}</div><div class="field" id="pLengthField"><label>Comprimento por rolo/peça (m)</label>${inp('pLength',s.length??'','number','min="0" max="100000" step="0.001"')}</div>${field('Valor TOTAL da compra (R$) *',inp('pTotalPrice',s.totalPrice??'','number','min="0.01" max="100000000" step="0.01" required'))}${field('Forma de pagamento',v18PaymentSelect('pPaymentMethod',s.paymentMethod||''))}${field('Data em que pagou (opcional)',inp('pPaidAt',s.paidAt||'','date'))}<div class="field full"><label class="toggle"><input type="checkbox" id="pPaid" ${s.paid?'checked':''}> Compra já paga</label></div><div class="field full"><label class="toggle"><input type="checkbox" id="pReceived" ${s.received?'checked':''}> Material já recebido</label></div><div class="field full"><div id="pPreview" class="notice" aria-live="polite" style="display:block;line-height:1.7;margin:0"></div></div><div class="field full"><small class="hintline" id="pStockNote"></small></div></div>`;
  showModal(old?'Corrigir compra registrada':'Nova compra · rolo ou avulso',(old&&!old.managedStock?'<p class="hintline"><strong>Registro histórico do Excel:</strong> a edição atualiza os dados da compra, mas não movimenta o saldo do estoque, pois a planilha não informa entradas reais.</p>':'')+body,()=>{
-  const mat=db.materials.find(m=>m.id===value('pMaterial'));
+  const mat=sorted.find(m=>m.id===value('pMaterial'));
+  if(mat&&mat===filamentDraft&&db.materials.some(m=>normalizedSearch(m.name)===normalizedSearch(mat.name))){notify('Esse filamento já existe. Selecione o cadastro existente.');return false;}
   const qty=bounded(value('pQty')),cost=bounded(value('pTotalPrice'));
   const width=value('pWidth')===''?0:bounded(value('pWidth'),true),length=value('pLength')===''?0:bounded(value('pLength'),true);
   if(!mat||qty===null||cost===null||width===null||length===null||!value('pSupplier').trim()||!validISO(value('pDate'))){notify('Preencha fornecedor, data, material, quantidade e preço válidos.');return false}
@@ -3676,9 +3682,9 @@ function newPurchase(preselect='',initial={},editId=''){
    const geometryChanged=mat.id!==old.materialId||Math.abs(qty-num(old.qty))>.00001||Math.abs(width-num(old.widthCm))>.00001||Math.abs(length-num(old.lengthM))>.00001||value('pMode')!==old.mode;
    if(geometryChanged){notify('Esta compra já gerou bobinas/chapas individualizadas. Para alterar medidas ou quantidades, confira as peças no Estoque; não é seguro reconstruir o histórico automaticamente.');return false}
   }
-  const mode=value('pMode'),calc=purchaseCalculation(mat,mode,qty,width,length);if(calc.error&&!(old&&!old.managedStock)){notify(calc.error);return false}
+  const mode=value('pMode'),calc=purchaseCalculation(mat,mode,qty,width,length,Number(value("pFilKg")));if(calc.error&&!(old&&!old.managedStock)){notify(calc.error);return false}
   const track=mat.trackStock!==false;
-  const purchase={id:old?.id||rand(),date:value('pDate'),supplier:value('pSupplier').trim(),materialId:mat.id,materialName:mat.name,qty,unitCost:cost/qty,totalPrice:cost,paid:$('#pPaid').checked,paidAt:$('#pPaid').checked?(value('pPaidAt')||(old?.paid?'':today())):'',paymentMethod:value('pPaymentMethod'),received:$('#pReceived').checked,mode,widthCm:width||null,lengthM:length||null,areaM2:calc.area||null,linearM:calc.linear||null,stockQty:calc.stockQty,trackStock:track,managedStock:old?old.managedStock===true:true,stockEntryApplied:false};
+  const purchase={id:old?.id||rand(),date:value('pDate'),supplier:value('pSupplier').trim(),materialId:mat.id,materialName:mat.name,qty,unitCost:cost/qty,totalPrice:cost,paid:$('#pPaid').checked,paidAt:$('#pPaid').checked?(value('pPaidAt')||(old?.paid?'':today())):'',paymentMethod:value('pPaymentMethod'),received:$('#pReceived').checked,mode,filamentKg:mode==='Rolos de filamento'?Number(value('pFilKg')):null,widthCm:mat.unit==='g'?null:width||null,lengthM:mat.unit==='g'?null:length||null,areaM2:calc.area||null,linearM:calc.linear||null,stockQty:calc.stockQty,trackStock:track,managedStock:old?old.managedStock===true:true,stockEntryApplied:false};
   if(old&&!old.managedStock){
    // Lançamento legado importado do Excel: a quantidade histórica NÃO é saldo.
    // Editar valor/fornecedor/material/dimensões sem criar entradas ou estornos fictícios.
@@ -3696,6 +3702,7 @@ function newPurchase(preselect='',initial={},editId=''){
    if(!(oldMat.id===mat.id&&Math.abs(oldDebit-newCredit)<.00001)){if(oldDebit)addMovement(oldMat,'out',oldDebit,'Correção da compra '+old.id);if(newCredit)addMovement(mat,'in',newCredit,'Correção da compra '+old.id);}
    purchase.stockEntryApplied=!!newCredit;Object.assign(old,purchase);db.lots.filter(l=>l.purchaseId===old.id).forEach(l=>{l.supplier=old.supplier;l.cost=num(old.totalPrice)/Math.max(1,num(old.qty))});
   }else{
+   if(mat===filamentDraft){mat.targetQty=calc.stockQty;db.materials.push(mat);}
    if(purchase.received&&track){addMovement(mat,'in',calc.stockQty,'Compra '+mode+' de '+purchase.supplier);purchase.stockEntryApplied=true}
    db.purchases.push(purchase);if(purchase.received&&purchase.stockEntryApplied)registerReceivedLots(purchase,mat);
   }
@@ -3704,21 +3711,25 @@ function newPurchase(preselect='',initial={},editId=''){
  const methodSelect=$('#pPaymentMethod');methodSelect?.addEventListener('change',()=>{if(!old&&methodSelect.value)$('#pPaid').checked=v18PayDefault(methodSelect.value)});
   const list=$('#pMaterial'),search=$('#pSearch');
  const updateMode=keep=>{
-  const mat=db.materials.find(m=>m.id===list.value),modes=[...new Set([...purchaseModes(mat),...(old?.materialId===mat?.id&&old.mode?[old.mode]:[])])],previous=value('pMode');
+  const mat=sorted.find(m=>m.id===list.value),modes=[...new Set([...purchaseModes(mat),...(old&&old.materialId===mat?.id&&old.mode?[old.mode]:[])])],previous=value('pMode');
   $('#pMode').innerHTML=options(modes,keep&&modes.includes(previous)?previous:modes[0]);
   const mode=value('pMode'),isRoll=mode==='Rolo fechado',isPiece=mode==='Peça / folha avulsa',isLinear=mode==='Metragem avulsa',needWidth=isRoll||isPiece||(isLinear&&mat?.unit==='m²');
   $('#pWidthField').style.display=needWidth?'':'none';$('#pLengthField').style.display=isRoll||isPiece?'':'none';
-  const label=mode==='Pacotes fechados'?'Quantidade de pacotes':mode==='Caixas fechadas'?'Quantidade de caixas':mode==='Rolo fechado'?'Quantidade de rolos':mode==='Peça / folha avulsa'?'Quantidade de peças':mode==='Metragem avulsa'?'Comprimento comprado (m)':mode==='Área direta (m²)'?'Área comprada (m²)':mode==='Volume informado em litros'?'Volume em litros':mode==='Volume informado em mL'?'Volume em mL':`Quantidade de ${unitName(mat?.unit||'un')}`;
+  const bySpool=mode==='Rolos de filamento';
+  $('#pKgField').style.display=bySpool?'':'none';
+  $('#pFilKg').disabled=!bySpool;
+  $('#pQty').step=bySpool?'1':'0.001';$('#pQty').min=bySpool?'1':'0.001';
+  const label=bySpool?'Quantidade de rolos':mode==='Pacotes fechados'?'Quantidade de pacotes':mode==='Caixas fechadas'?'Quantidade de caixas':mode==='Rolo fechado'?'Quantidade de rolos':mode==='Peça / folha avulsa'?'Quantidade de peças':mode==='Metragem avulsa'?'Comprimento comprado (m)':mode==='Área direta (m²)'?'Área comprada (m²)':mode==='Volume informado em litros'?'Volume em litros':mode==='Volume informado em mL'?'Volume em mL':`Quantidade de ${unitName(mat?.unit||'un')}`;
   $('#pQty').closest('.field').querySelector('label').textContent=label;
   // A compra sempre recebe o VALOR TOTAL, independente da unidade ou modo.
   updatePreview();
  };
  function updatePreview(){
-  const mat=db.materials.find(m=>m.id===list.value),qty=Number(value('pQty')),cost=Number(value('pTotalPrice')),width=Number(value('pWidth')||0),length=Number(value('pLength')||0),mode=value('pMode');
-  const calc=purchaseCalculation(mat,mode,qty,width,length),summary=$('#pPreview');
+  const mat=sorted.find(m=>m.id===list.value),qty=Number(value('pQty')),cost=Number(value('pTotalPrice')),width=Number(value('pWidth')||0),length=Number(value('pLength')||0),mode=value('pMode');
+  const calc=purchaseCalculation(mat,mode,qty,width,length,Number(value("pFilKg"))),summary=$('#pPreview');
   const track=mat?.trackStock!==false;
   const stockText=calc.error?`<span style="color:var(--warn)">${safe(calc.error)}</span>`:`<b>Entrada estimada:</b> ${dec(calc.stockQty,3)} ${safe(mode==='Pacotes fechados'?'pacote(s)':mode==='Caixas fechadas'?'caixa(s)':mat.unit)}${(['Pacotes fechados','Caixas fechadas'].includes(mode)&&num(mat.packageContent)>0)?' · '+dec(calc.stockQty*num(mat.packageContent),2)+' '+safe(mat.packageUnit):''}${calc.area?` · Área: ${dec(calc.area,3)} m²`:''}${calc.linear?` · Comprimento: ${dec(calc.linear,3)} m`:''}`;
-  summary.innerHTML=`<strong>Conferência da compra</strong><br>${mat?`Material: ${safe(mat.name)} · ${safe(mode)}<br>`:'Selecione o material.<br>'}${stockText}<br>${qty>0&&cost>0&&!calc.error?`<b>Total informado:</b> ${brl(cost)}<br><b>Custo por ${safe(mode==='Pacotes fechados'?'pacote':mode==='Caixas fechadas'?'caixa':mode==='Rolo fechado'?'rolo':mode==='Peça / folha avulsa'?'peça':mode==='Metragem avulsa'?'metro linear':mode==='Área direta (m²)'?'m²':mode==='Volume informado em litros'?'litro':mode==='Volume informado em mL'?'mL':unitName(mat?.unit||'un'))}:</b> ${brl(cost/qty)}${calc.linear?`<br><b>Preço por metro linear:</b> ${brl(cost/calc.linear)}`:''}${calc.area?`<br><b>Preço por m²:</b> ${brl(cost/calc.area)}`:''}${calc.stockQty?`<br><b>Preço por ${safe(['Pacotes fechados','Caixas fechadas'].includes(mode)?'embalagem':mat.unit)} em estoque:</b> ${brl(cost/calc.stockQty)}`:''}${(['Pacotes fechados','Caixas fechadas'].includes(mode)&&num(mat.packageContent)>0)?`<br><b>Preço por ${safe(mat.packageUnit)}:</b> ${brl(cost/(qty*num(mat.packageContent)))}`:''}`:'Informe dimensões, quantidade e valor TOTAL para ver os custos.'}<br>${old&&!old.managedStock?'○ Histórico importado: sem movimentação automática de estoque.':track?$('#pReceived').checked?'✔ Entrará no estoque ao confirmar.':'○ Entrará no estoque quando marcar recebido.':'○ Registro financeiro apenas, sem controle quantitativo.'}`;
+  summary.innerHTML=`<strong>Conferência da compra</strong><br>${mat?`Material: ${safe(mat.name)} · ${safe(mode)}<br>`:'Selecione o material.<br>'}${stockText}<br>${qty>0&&cost>0&&!calc.error?`<b>Total informado:</b> ${brl(cost)}<br><b>Custo por ${safe(mode==='Pacotes fechados'?'pacote':mode==='Caixas fechadas'?'caixa':['Rolo fechado','Rolos de filamento'].includes(mode)?'rolo':mode==='Peça / folha avulsa'?'peça':mode==='Metragem avulsa'?'metro linear':mode==='Área direta (m²)'?'m²':mode==='Volume informado em litros'?'litro':mode==='Volume informado em mL'?'mL':unitName(mat?.unit||'un'))}:</b> ${brl(cost/qty)}${calc.linear?`<br><b>Preço por metro linear:</b> ${brl(cost/calc.linear)}`:''}${calc.area?`<br><b>Preço por m²:</b> ${brl(cost/calc.area)}`:''}${calc.stockQty?`<br><b>Preço por ${safe(['Pacotes fechados','Caixas fechadas'].includes(mode)?'embalagem':mat.unit)} em estoque:</b> ${brl(cost/calc.stockQty)}`:''}${(['Pacotes fechados','Caixas fechadas'].includes(mode)&&num(mat.packageContent)>0)?`<br><b>Preço por ${safe(mat.packageUnit)}:</b> ${brl(cost/(qty*num(mat.packageContent)))}`:''}`:'Informe dimensões, quantidade e valor TOTAL para ver os custos.'}<br>${old&&!old.managedStock?'○ Histórico importado: sem movimentação automática de estoque.':track?$('#pReceived').checked?'✔ Entrará no estoque ao confirmar.':'○ Entrará no estoque quando marcar recebido.':'○ Registro financeiro apenas, sem controle quantitativo.'}`;
   $('#pStockNote').textContent=old&&!old.managedStock?'Lançamento histórico: para corrigir estoque real, utilize ± Saldo, com motivo.':track?'O estoque é medido em '+unitName(mat?.unit||'un')+'. Não precisa lançar a quantidade novamente em Estoque.':'Este material não movimenta o estoque.';
  }
  if(selected&&[...list.options].some(o=>o.value===selected))list.value=selected;
@@ -3729,8 +3740,27 @@ function newPurchase(preselect='',initial={},editId=''){
   updateMode(false);
  });
  list.addEventListener('change',()=>updateMode(false));$('#pMode').addEventListener('change',()=>updateMode(true));
- for(const id of ['pQty','pWidth','pLength','pTotalPrice','pReceived'])$('#'+id).addEventListener('input',updatePreview);
+ for(const id of ['pQty','pWidth','pLength','pTotalPrice','pReceived','pFilKg'])$('#'+id).addEventListener('input',updatePreview);
  updateMode(true);
+ if(!old){
+  $('#pNewFilament').onclick=()=>{const box=$('#pFilamentEntry');box.hidden=!box.hidden;box.style.display=box.hidden?'none':'block';if(!box.hidden)$('#pFilType').focus();};
+  $('#pFilUse').onclick=()=>{
+   const type=value('pFilType').trim(),color=value('pFilColor').trim();
+   if(!type||!color){notify('Preencha tipo e cor do filamento.');return;}
+   const name=(type+' '+color).replace(/\s+/g,' ');
+   const key=n=>p3Words(n).join(' ');
+   let mat=db.materials.find(m=>key(m.name)===key(name));
+   if(mat&&(mat.archived||mat.unit!=='g'||mat.trackStock===false)){notify('Confira esse cadastro no estoque. Ele precisa estar ativo e controlar gramas.');return;}
+   if(filamentDraft){sorted.splice(sorted.indexOf(filamentDraft),1);filamentDraft=null;}
+   if(!mat){
+    mat=filamentDraft={id:rand(),name,category:'Filamentos 3D',unit:'g',storageType:'grama',qty:0,min:0,level:'Não conferido',favorite:false,hidden:false,productionSelectable:false,trackStock:true,lastCheckedAt:'',checkEveryDays:0,autoLevel:true,stockMinUnit:'base',targetQty:1};
+    sorted.unshift(mat);
+   }
+   search.value=mat.name;search.dispatchEvent(new Event('input'));list.value=mat.id;
+   updateMode(false);$('#pMode').value='Rolos de filamento';$('#pQty').value='1';updateMode(true);
+   $('#pFilamentEntry').hidden=true;$('#pFilamentEntry').style.display='none';$('#pQty').focus();
+  };
+ }
  if(!old)$('#pCreateMaterial').onclick=()=>{
   const draft={supplier:value('pSupplier'),date:value('pDate'),mode:value('pMode'),qty:value('pQty'),width:value('pWidth'),length:value('pLength'),totalPrice:value('pTotalPrice'),paid:$('#pPaid').checked,paymentMethod:value('pPaymentMethod'),received:$('#pReceived').checked};
   newMaterial(id=>newPurchase(id,draft));
@@ -3750,7 +3780,7 @@ function newMaterial(afterCreate,editId=''){
  const old=editId?db.materials.find(m=>m.id===editId):null;
  if(editId&&!old){notify('Material não encontrado.');return}
  const units=(old?.unit&&!MATERIAL_UNITS.includes(old.unit)?[...MATERIAL_UNITS,old.unit]:MATERIAL_UNITS);
- const body=`<div class="formgrid">${field('Nome do material *',inp('mName',old?.name||'','text','required maxlength="100"'),true)}${field('Categoria',sel('mCategory',['Adesivos','Lonas e banners','Papéis','Sublimação','DTF UV','Acabamento','Outros'],old?.category||'Outros'))}${field('Unidade de controle',sel('mUnit',units,old?.unit||'m²'))}<div class="field" id="mQtyField">${field(old?'Saldo atual (somente leitura)':'Quantidade inicial',inp('mQty',old?.packageContent&&old?.packageUnit?baseRemaining(old):old?.qty??0,'number','min="0" max="10000000" step="0.001" '+(old?'readonly':'')))}</div><div class="field" id="mWidthField"><label>Largura inicial (cm) · opcional</label>${inp('mWidth',old?.initialWidthCm??'','number','min="0" max="100000" step="0.1"')}</div><div class="field" id="mLengthField"><label>Comprimento inicial (m) · opcional</label>${inp('mLength',old?.initialLengthM??'','number','min="0" max="100000" step="0.001"')}</div><div class="field" id="mMinField">${field('Estoque mínimo',inp('mMin',old?.min??0,'number','min="0" max="10000000" step="0.001"'))}</div>${field('Nível automático',`<input class="input" value="${safe(old?stockLevel(old):'Após cadastro')}" readonly>`)}<div class="field full"><label class="toggle"><input id="mTrack" type="checkbox" ${old?.trackStock===false?'':'checked'}> Controlar quantidade deste material no Estoque</label><small class="hintline">Desmarque para cola e insumos que você quer apenas registrar nas compras.</small></div><div class="field full"><label class="toggle"><input id="mProduction" type="checkbox" ${old&&isProductionMaterial(old)?'checked':''}> Mostrar na seleção da produção</label><small class="hintline">Marque para lonas, vinis e outros materiais principais. Desmarque para cola, ponteiras, varetas e insumos de acabamento. Isso não altera as compras nem o saldo.</small></div><div class="field full"><label class="toggle"><input id="mFavorite" type="checkbox" ${old?.favorite?'checked':''}> ★ Favorito / usado frequentemente</label></div><div class="field full"><label class="toggle"><input id="mHidden" type="checkbox" ${old?.hidden?'checked':''}> Ocultar das sugestões (continua na busca)</label></div><div class="field full"><small id="mUnitHelp" class="hintline"></small></div></div>`;
+ const body=`<div class="formgrid">${field('Nome do material *',inp('mName',old?.name||'','text','required maxlength="100"'),true)}${field('Categoria',sel('mCategory',['Adesivos','Lonas e banners','Papéis','Sublimação','DTF UV','Acabamento','Filamentos 3D','Outros'],old?.category||'Outros'))}${field('Unidade de controle',sel('mUnit',units,old?.unit||'m²'))}<div class="field" id="mQtyField">${field(old?'Saldo atual (somente leitura)':'Quantidade inicial',inp('mQty',old?.packageContent&&old?.packageUnit?baseRemaining(old):old?.qty??0,'number','min="0" max="10000000" step="0.001" '+(old?'readonly':'')))}</div><div class="field" id="mWidthField"><label>Largura inicial (cm) · opcional</label>${inp('mWidth',old?.initialWidthCm??'','number','min="0" max="100000" step="0.1"')}</div><div class="field" id="mLengthField"><label>Comprimento inicial (m) · opcional</label>${inp('mLength',old?.initialLengthM??'','number','min="0" max="100000" step="0.001"')}</div><div class="field" id="mMinField">${field('Estoque mínimo',inp('mMin',old?.min??0,'number','min="0" max="10000000" step="0.001"'))}</div>${field('Nível automático',`<input class="input" value="${safe(old?stockLevel(old):'Após cadastro')}" readonly>`)}<div class="field full"><label class="toggle"><input id="mTrack" type="checkbox" ${old?.trackStock===false?'':'checked'}> Controlar quantidade deste material no Estoque</label><small class="hintline">Desmarque para cola e insumos que você quer apenas registrar nas compras.</small></div><div class="field full"><label class="toggle"><input id="mProduction" type="checkbox" ${old&&isProductionMaterial(old)?'checked':''}> Mostrar na seleção da produção</label><small class="hintline">Marque para lonas, vinis e outros materiais principais. Desmarque para cola, ponteiras, varetas e insumos de acabamento. Isso não altera as compras nem o saldo.</small></div><div class="field full"><label class="toggle"><input id="mFavorite" type="checkbox" ${old?.favorite?'checked':''}> ★ Favorito / usado frequentemente</label></div><div class="field full"><label class="toggle"><input id="mHidden" type="checkbox" ${old?.hidden?'checked':''}> Ocultar das sugestões (continua na busca)</label></div><div class="field full"><small id="mUnitHelp" class="hintline"></small></div></div>`;
  showModal(old?'Editar material':'Cadastrar material',body,()=>{
   const name=value('mName').trim(),qty=bounded(value('mQty'),true),min=bounded(value('mMin'),true),width=value('mWidth')===''?0:bounded(value('mWidth'),true),length=value('mLength')===''?0:bounded(value('mLength'),true),unit=value('mUnit');
   if(!name||qty===null||min===null||width===null||length===null){notify('Nome, quantidade ou medidas inválidos.');return false}
@@ -4560,11 +4590,60 @@ function v17ServiceCards(){
 function isPrint3D(name){return normalizedSearch(name)==='impressao 3d';}
 function readPrint3D(text){
  const find=re=>text.match(re)?.[1]?.trim()||'';
- const material=find(/\b((?:PLA|PETG|ABS|ASA|TPU|PA|PC|PVA)(?:[ -](?:Basic|Matte|Silk|HF|CF|Plus|Pro))?\+?)/i);
+ const material=find(/\b((?:PLA|PETG|ABS|ASA|TPU|PA|PC|PVA)\b(?:[ -](?:Basic|Matte|Silk|HF|CF|Plus|Pro))?\+?)/i);
  const color=find(/(?:cor|colou?r)[ \t]*[:=][ \t]*([^\n,;|·]+)/i)||find(/(#[\da-f]{6}\b|\b(?:preto|branco|amarelo|azul|verde|rosa|magenta|vermelho|cinza|laranja|roxo|black|white|yellow|blue|red|green)\b)/i);
  const weight=find(/total[^\n]*?([\d]+(?:[.,]\d+)?)\s*g\b/i)||find(/(\d+(?:[.,]\d+)?)\s*g\b/i);
  const time=find(/(?:tempo total|total time)[^\d\n]*(\d+\s*h\s*(?:\d+\s*m(?:in)?)?|\d+\s*m(?:in)?|\d+:\d\d(?::\d\d)?)/i)||find(/\b(\d+\s*h\s*(?:\d+\s*m(?:in)?)?|\d+\s*min|\d+:\d\d(?::\d\d)?)\b/i);
  return [material,color,weight,time];
+}
+function p3Words(value){
+ const aliases={black:'preto',white:'branco',blue:'azul',red:'vermelho',yellow:'amarelo',green:'verde',pink:'rosa',gray:'cinza',grey:'cinza',orange:'laranja',purple:'roxo',basico:'basic',preta:'preto',branca:'branco',amarela:'amarelo',vermelha:'vermelho'};
+ return normalizedSearch(value).replace(/\+/g,' plus ').split(/[^a-z0-9]+/).filter(Boolean).map(w=>Object.hasOwn(aliases,w)?aliases[w]:w);
+}
+function p3StockMatches(materials,filament,color){
+ const type=p3Words(filament),tone=p3Words(color);
+ if(!type.length||!tone.length)return [];
+ const variants=['matte','silk','plus','cf','hf','pro','fosco','fosca','acetinado','metalico','translucido','claro','escuro'];
+ return materials.filter(m=>{
+  if(m.archived||m.hidden||m.trackStock===false)return false;
+  const words=p3Words(m.name);
+  return [...type,...tone].every(w=>words.includes(w)||w==='basic'&&!words.some(x=>variants.includes(x)))
+    &&!words.some(x=>variants.includes(x)&&!type.includes(x)&&!tone.includes(x));
+ });
+}
+function p3Balance(m,weight){
+ const unit=normalizedSearch(stockBaseUnit(m)),qty=stockBaseQty(m);
+ const factor=['g','grama','gramas'].includes(unit)?1:['kg','quilo','quilos'].includes(unit)?1000:0;
+ const fmt=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:3});
+ if(!factor)return 'Saldo: '+fmt(qty)+' '+(stockBaseUnit(m)||'un.')+'. Configure o peso em gramas no estoque para comparar.';
+ const available=Math.round(qty*factor*1000)/1000;
+ const label='Disponível: '+fmt(available)+' g';
+ if(!/^\d+([.,]\d{1,3})?$/.test(weight)||!(Number(weight.replace(',','.'))>0))return label+' · Informe o peso em gramas.';
+ const diff=Math.round((available-Number(weight.replace(',','.')))*1000)/1000;
+ return label+(diff<0?' · Faltam '+fmt(-diff)+' g.':' · Suficiente. Sobrariam '+fmt(diff)+' g.');
+}
+function bindPrintStock(d,fields){
+ const select=d.querySelector('.p3stock select'),message=d.querySelector('.p3stock div');
+ const list=()=>db.materials.filter(m=>!m.archived&&m.trackStock!==false&&(m.category==='Filamentos 3D'||/^(g|kg|gramas?|quilos?)$/.test(normalizedSearch(stockBaseUnit(m)))||/\b(filamento|pla|petg|abs|tpu|asa|pva)\b/i.test(m.name)));
+ function refresh(reset=false){
+  const [type,color,weight]=fields.map(el=>el.value.trim());
+  const materials=list(),matches=p3StockMatches(materials,type,color);
+  const previous=reset?'':select.value;
+  const other=materials.filter(m=>!matches.includes(m)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR'));
+  select.replaceChildren(new Option('Selecionar material…',''));
+  for(const [title,items] of [['Correspondências',matches],['Outros materiais',other]]){
+   if(!items.length)continue;
+   const group=document.createElement('optgroup');group.label=title;
+   for(const m of items)group.append(new Option(m.name+' · '+stockBaseQty(m).toLocaleString('pt-BR',{maximumFractionDigits:3})+' '+(stockBaseUnit(m)||'un.'),m.id));
+   select.append(group);
+  }
+  select.value=materials.some(m=>m.id===previous)?previous:matches.length===1?matches[0].id:'';
+  const selected=materials.find(m=>m.id===select.value);
+  message.textContent=selected?p3Balance(selected,weight):!materials.length?'Cadastre em Compras → Nova compra → Novo filamento.':!type||!color?'Informe filamento e cor ou selecione um material.':matches.length>1?'Mais de um cadastro encontrado. Escolha o material.':'Escolha na lista ou cadastre em Compras → Nova compra → Novo filamento.';
+ }
+ select.onchange=()=>refresh();
+ refresh(true);
+ return refresh;
 }
 function openPrint3D(){
  const d=document.createElement('dialog');
@@ -4602,12 +4681,14 @@ function openPrint3D(){
  <textarea class="input" rows="4" maxlength="12000" aria-label="Dados do Bambu Studio" placeholder="Cole aqui o texto do fatiamento ou use o exemplo."></textarea>
  <div class="p3tools"><button class="button small soft" data-p3="paste">Colar</button><button class="button small" data-p3="example">Usar exemplo</button><button class="button small" data-p3="clear">Limpar</button></div>
  <div class="p3fields">${['Filamento','Cor','Peso (g)','Tempo'].map((label,i)=>'<label>'+label+'<input class="input" placeholder="'+['PLA Basic','Azul','18,5','1h 12min'][i]+'"></label>').join('')}</div>
+ <section class="p3stock" style="padding:12px;border:1px solid var(--line);border-radius:12px;min-width:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)"><strong>Consulta de estoque</strong><select class="input" style="width:100%;min-width:0" aria-label="Material em estoque"></select><div aria-live="polite" style="font-size:14px;font-weight:600;line-height:1.45"></div></section>
  <div class="p3tools"><button class="button soft" data-p3="copy">Copiar resumo</button><button class="button primary" data-p3="review">Conferir material</button></div>
  <output aria-live="polite">Confira os dados reconhecidos e ajuste os campos. Nada será salvo.</output></section></div>`;
  const area=d.querySelector('textarea'),out=d.querySelector('output'),fields=[...d.querySelectorAll('input')];
- const parse=()=>{const values=readPrint3D(area.value);fields.forEach((el,i)=>el.value=values[i]);out.textContent='Confira os dados e preencha o que faltar. Nada será salvo.';};
+ const refreshStock=bindPrintStock(d,fields);
+ const parse=()=>{const values=readPrint3D(area.value);fields.forEach((el,i)=>el.value=values[i]);refreshStock(true);out.textContent='Confira os dados e preencha o que faltar. Nada será salvo.';};
  area.oninput=parse;
- fields.forEach(el=>el.oninput=()=>out.textContent='Alterações apenas na prévia.');
+ fields.forEach((el,i)=>el.oninput=()=>{refreshStock(i<2);out.textContent='Alterações apenas na prévia.';});
  d.onkeydown=e=>{e.stopPropagation();};
  d.onclose=()=>d.remove();
  d.onclick=async e=>{
@@ -4620,6 +4701,7 @@ function openPrint3D(){
    catch{area.focus();out.textContent='Use Ctrl+V ou toque e segure no campo para colar.';}
   }
   if(action==='copy'||action==='review'){
+   refreshStock();
    const [mat,color,g,time]=fields.map(el=>el.value.trim());
    if(!mat||!color||!/^\d+([.,]\d+)?$/.test(g)||Number(g.replace(',','.'))<=0){out.textContent='Informe filamento, cor e peso em gramas maior que zero.';return;}
    const summary=['Bambu Lab A1',mat,'Cor: '+color,g+' g',time].filter(Boolean).join(' · ');
