@@ -4599,7 +4599,7 @@ function readPrint3D(text){
  const material=find(/\b((?:PLA|PETG|ABS|ASA|TPU|PA|PC|PVA)\b(?:[ -](?:Basic|Matte|Silk|HF|CF|Plus|Pro))?\+?)/i);
  const color=find(/(?:cor|colou?r)[ \t]*[:=][ \t]*([^\n,;|·]+)/i)||find(/(#[\da-f]{6}\b|\b(?:preto|branco|amarelo|azul|verde|rosa|magenta|vermelho|cinza|laranja|roxo|black|white|yellow|blue|red|green)\b)/i);
  const weight=find(/total[^\n]*?([\d]+(?:[.,]\d+)?)\s*g\b/i)||find(/(\d+(?:[.,]\d+)?)\s*g\b/i);
- const time=find(/(?:tempo total|total time)[^\d\n]*(\d+\s*h\s*(?:\d+\s*m(?:in)?)?|\d+\s*m(?:in)?|\d+:\d\d(?::\d\d)?)/i)||find(/\b(\d+\s*h\s*(?:\d+\s*m(?:in)?)?|\d+\s*min|\d+:\d\d(?::\d\d)?)\b/i);
+ const time=find(/(?:tempo total(?: de impressão)?|total (?:printing )?time)[^\d\n]*(\d+\s*h\s*(?:\d+\s*m(?:in)?)?|\d+\s*m(?:in)?|\d+:\d\d(?::\d\d)?)/i)||find(/\b(\d+\s*h\s*(?:\d+\s*m(?:in)?)?|\d+\s*min|\d+:\d\d(?::\d\d)?)\b/i);
  return [material,color,weight,time];
 }
 function p3Words(value){
@@ -4757,6 +4757,104 @@ function p3Panel(d,o,i,fields){
  paint();
  return action=>{if(['example','clear','paste'].includes(action)){sample=action==='example';extra.replaceChildren();}paint();};
 }
+function p3ReadDetails(text){
+ const weights=s=>Array.from(s.matchAll(/(\d+(?:[.,]\d+)?)\s*g\b/gi),m=>m[1]);
+ const lines=text.split(/\r?\n/), all=weights(text);
+ const data=['','','',''];
+ const keys=[/objetos?|objects?|modelo|model\b|peça/i,/suportes?|supports?/i,/purga|flush(?:ed)?|desperdício/i,/\btotal\b/i];
+ for(let j=0;j<lines.length;j++){
+  const line=lines[j],ws=weights(line);
+  if(ws.length===1)keys.forEach((re,k)=>{if(re.test(line))data[k]=ws[0]});
+  if(keys[3].test(line)&&keys[0].test(line)){
+   const cols=[...keys,/torre|tower/i].map((re,k)=>[line.search(re),k]).filter(c=>c[0]>=0).sort((a,b)=>a[0]-b[0]);
+   for(const row of lines.slice(j,j+10)){
+    const g=weights(row);
+    if(g.length===cols.length){cols.forEach(([,k],n)=>{if(k<4)data[k]=g[n]});break;}
+   }
+  }
+ }
+ if(!data[3]&&all.length===1&&!data.slice(0,3).some(Boolean))data[3]=all[0];
+ return data;
+}
+function p3OCRFrame(){
+ window.onmessage=async e=>{
+  if(e.source!==parent)return;
+  let worker;
+  try{
+   const script=document.createElement('script');
+   script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+   await new Promise((ok,fail)=>{script.onload=ok;script.onerror=fail;document.head.append(script)});
+   worker=await Tesseract.createWorker('por+eng',1,{cacheMethod:'none',workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1'});
+   await worker.setParameters({tessedit_pageseg_mode:'6'});
+   const result=await worker.recognize(e.data);
+   parent.postMessage({text:result.data.text},'*');
+  }catch{parent.postMessage({error:true},'*')}
+  finally{worker?.terminate()}
+ };
+}
+function p3Images(d,area,parse){
+ const preview=d.querySelector('.p3shot'),status=d.querySelector('.p3status'),file=d.querySelector('[type=file]');
+ let url='',frame,timer,version=0;
+ function stop(){
+  version++;clearTimeout(timer);window.removeEventListener('message',receive);
+  frame?.remove();frame=null;
+ }
+ function reset(){
+  stop();if(url)URL.revokeObjectURL(url);url='';preview.hidden=true;preview.removeAttribute('src');status.textContent='';file.value='';
+ }
+ function fail(){stop();status.textContent='Não consegui ler o print. Confira a conexão, recorte só o resultado ou preencha os campos.'}
+ function receive(e){
+  if(!frame||e.source!==frame.contentWindow)return;
+  if(!e.data?.text?.trim())return fail();
+  stop();area.value=e.data.text.slice(0,12000);parse('image');
+  status.textContent='Confira o peso total e o tempo. Suporte e purga já entram no total. Para várias cores, ajuste o peso de cada uma.';
+ }
+ async function show(blob){
+  if(!blob)return;
+  reset();const id=version;
+  area.value='';parse('clear');
+  preview.src=url=URL.createObjectURL(blob);preview.hidden=false;
+  status.textContent='Lendo o print neste dispositivo… Na primeira vez, é preciso baixar o leitor.';
+  try{
+   await preview.decode();if(id!==version)return;
+   const canvas=document.createElement('canvas'),w=preview.naturalWidth,h=preview.naturalHeight,scale=Math.min(3,3500/Math.max(w,h));
+   canvas.width=w*scale;canvas.height=h*scale;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(preview,0,0,canvas.width,canvas.height);
+   const png=canvas.toDataURL();
+   frame=document.createElement('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');
+   frame.srcdoc='<script>('+p3OCRFrame.toString()+')()<\/script>';
+   window.addEventListener('message',receive);
+   frame.onload=()=>{if(id===version)frame.contentWindow.postMessage(png,'*')};
+   timer=setTimeout(fail,90000);d.append(frame);
+  }catch{if(id===version)fail()}
+ }
+ d.addEventListener('paste',e=>{
+  const clip=e.clipboardData;
+  const img=Array.from(clip?.files||[]).find(f=>f.type.startsWith('image/'))||Array.from(clip?.items||[]).find(i=>i.type.startsWith('image/'))?.getAsFile();
+  if(img){e.preventDefault();show(img)}
+ });
+ file.onchange=()=>show(file.files[0]);
+ d.addEventListener('close',reset);
+ d.addEventListener('input',e=>{if(e.target===area)reset();else if(frame&&e.target.matches('input,select')&&e.target!==file){stop();status.textContent='Leitura interrompida para manter sua edição.'}});
+ async function paste(){
+  const id=version;
+  try{
+   let text='';
+   if(navigator.clipboard.read){
+    const items=await navigator.clipboard.read();
+    for(const item of items){
+     const type=item.types.find(t=>t.startsWith('image/'));
+     if(type){const img=await item.getType(type);if(id===version)show(img);return}
+     if(item.types.includes('text/plain'))text=await (await item.getType('text/plain')).text();
+    }
+   }else text=await navigator.clipboard.readText();
+   if(id!==version)return;
+   if(text){reset();area.value=text.slice(0,12000);parse();return}
+  }catch{}
+  if(id===version){area.focus();status.textContent='Use Ctrl+V no campo ou escolha Abrir imagem.'}
+ }
+ return {paste,reset,file};
+}
 function openPrint3D(o=null,i=null){
  const d=document.createElement('dialog');
  d.className='p3preview';
@@ -4790,16 +4888,19 @@ function openPrint3D(o=null,i=null){
  <text x="37" y="302" fill="#354858" font-size="12" font-weight="bold">Bambu Lab</text></svg>
  <span>${o?'Bambu A1 · '+safe(i.status):'Prévia • Sem baixa de estoque'}</span></section>
  <section class="p3data"><strong>Dados do Bambu Studio</strong>
- <textarea class="input" rows="4" maxlength="12000" aria-label="Dados do Bambu Studio" placeholder="Cole aqui o texto do fatiamento ou use o exemplo."></textarea>
- <div class="p3tools"><button class="button small soft" data-p3="paste">Colar</button><button class="button small" data-p3="example">Usar exemplo</button><button class="button small" data-p3="clear">Limpar</button></div>
- <div class="p3fields">${['Filamento','Cor','Peso (g)','Tempo'].map((label,i)=>'<label>'+label+'<input class="input" placeholder="'+['PLA Basic','Azul','18,5','1h 12min'][i]+'"></label>').join('')}</div>
+ <textarea class="input" rows="4" maxlength="12000" aria-label="Dados do Bambu Studio" placeholder="Cole o print ou o texto do fatiamento com Ctrl+V."></textarea>
+ <div class="p3tools"><button class="button small soft" data-p3="paste">Colar</button><button class="button small" data-p3="image">Abrir imagem</button><button class="button small" data-p3="example">Usar exemplo</button><button class="button small" data-p3="clear">Limpar</button></div>
+ <input type="file" accept="image/*" hidden><img hidden class="p3shot" alt="Print do fatiamento" style="max-width:100%;max-height:240px;object-fit:contain"><small role="status" class="p3status"></small>
+ <div class="p3fields">${['Filamento','Cor','Peso total (g)','Tempo'].map((label,i)=>'<label>'+label+'<input class="input" placeholder="'+['PLA Basic','Azul','18,5','1h 12min'][i]+'"></label>').join('')}</div>
+ <div class="p3fields p3details">${['Peça','Suporte','Purga'].map(x=>'<label>'+x+' (g)<input class="input" inputmode="decimal"></label>').join('')}</div>
  <section class="p3stock" style="padding:12px;border:1px solid var(--line);border-radius:12px;min-width:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)"><strong>Consulta de estoque</strong><select class="input" style="width:100%;min-width:0" aria-label="Material em estoque"></select><div aria-live="polite" style="font-size:14px;font-weight:600;line-height:1.45"></div></section>
  <div class="p3tools"><button class="button soft" data-p3="copy">Copiar resumo</button><button class="button primary" data-p3="review">Conferir material</button></div>
  <output aria-live="polite">Confira os dados reconhecidos e ajuste os campos. A consulta não desconta material.</output></section></div>`;
- const area=d.querySelector('textarea'),out=d.querySelector('output'),fields=[...d.querySelectorAll('input')];
+ const area=d.querySelector('textarea'),out=d.querySelector('output'),fields=[...d.querySelectorAll('.p3fields input')].slice(0,4);
  const refreshStock=bindPrintStock(d,fields);
  const syncPanel=p3Panel(d,o,i,fields);
- const parse=(action='paste')=>{const values=readPrint3D(area.value);fields.forEach((el,i)=>el.value=values[i]);refreshStock(true);syncPanel(action);out.textContent='Confira os dados e preencha o que faltar. A consulta não desconta material.';};
+ const parse=(action='paste')=>{const values=readPrint3D(area.value),parts=p3ReadDetails(area.value);if(action==="image"||parts[3])values[2]=parts[3];d.querySelectorAll(".p3details input").forEach((el,k)=>el.value=parts[k]);fields.forEach((el,i)=>el.value=values[i]);refreshStock(true);syncPanel(action==='image'?'paste':action);out.textContent='Confira os dados e preencha o que faltar. A consulta não desconta material.';};
+ const images=p3Images(d,area,parse);
  area.oninput=()=>parse('paste');
  fields.forEach((el,i)=>el.oninput=()=>{refreshStock(i<2);out.textContent='Alterações apenas na prévia.';});
  d.onkeydown=e=>{e.stopPropagation();};
@@ -4808,11 +4909,9 @@ function openPrint3D(o=null,i=null){
   e.stopPropagation();
   const action=e.target.closest('button')?.dataset.p3;
   if(action==='close')return d.close();
-  if(action==='example'||action==='clear'){area.value=action==='clear'?'':'PLA Basic\nCor: Azul\nTotal: 18,5 g\nTempo total: 1h 12min';parse(action);}
-  if(action==='paste'){
-   try{const text=await navigator.clipboard.readText();if(text){area.value=text.slice(0,12000);parse();}else out.textContent='Copie o texto do Bambu Studio primeiro.';}
-   catch{area.focus();out.textContent='Use Ctrl+V ou toque e segure no campo para colar.';}
-  }
+  if(action==='example'||action==='clear'){images.reset();area.value=action==='clear'?'':'PLA Basic\nCor: Azul\nTotal: 18,5 g\nTempo total: 1h 12min';parse(action);}
+  if(action==='paste')return images.paste();
+  if(action==='image')return images.file.click();
   if(action==='copy'||action==='review'){
    refreshStock();
    const [mat,color,g,time]=fields.map(el=>el.value.trim());
