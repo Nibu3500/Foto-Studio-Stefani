@@ -4749,7 +4749,7 @@ function p3Panel(d,o,i,fields){
   row.innerHTML='<div class="p3pick"><label>Buscar filamento<input class="input p3search" type="search" placeholder="Ex.: preto" autocomplete="off"></label><select class="select" aria-label="Filamento do estoque"></select><div class="p3reelcard"></div></div><label>Consumo (g)<input class="input p3grams" aria-label="Consumo em gramas" placeholder="Gramas" inputmode="decimal"></label><div><small>Custo do filamento</small><strong class="p3cost">—</strong></div><button class="button small" type="button" aria-label="Remover filamento">×</button>';
   const search=row.querySelector('.p3search'),sel=row.querySelector('select');
   const filter=keep=>{
-   const q=p3Words(search.value),items=mats().filter(m=>q.every(w=>p3Words(m.name).some(part=>part.includes(w)))).sort((a,b)=>(stockBaseQty(a)<=0)-(stockBaseQty(b)<=0)||stockBaseQty(a)-stockBaseQty(b)||a.name.localeCompare(b.name,'pt-BR'));
+   const q=p3Words(search.value),items=mats().filter(m=>q.every(w=>p3Words(m.name).some(part=>part.includes(w))||w==='basic'&&!p3Words(m.name).some(part=>['matte','silk','plus','cf','hf','pro','fosco','acetinado'].includes(part)))).sort((a,b)=>(stockBaseQty(a)<=0)-(stockBaseQty(b)<=0)||stockBaseQty(a)-stockBaseQty(b)||a.name.localeCompare(b.name,'pt-BR'));
    sel.replaceChildren(new Option(items.length?'Selecione do estoque':'Nenhum filamento encontrado',''));
    for(const m of items)sel.append(new Option(m.name+' · '+dec(stockBaseQty(m),3)+' g',m.id));
    sel.value=items.some(m=>m.id===keep)?keep:'';
@@ -5059,6 +5059,21 @@ function p3Images(d,area,parse,onSwatch){
  }
  return {paste,reset,file};
 }
+function p3StockSuggestions(materials,typedType){
+ const caps=s=>s.split(' ').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join(' ');
+ const colors=new Set(['preto','branco','amarelo','azul','verde','rosa','magenta','vermelho','cinza','laranja','roxo','marrom','bege','transparente','natural','prata','dourado']);
+ const tones=new Set(['claro','escuro','marinho','fosco','acetinado','metalico']);
+ const options=materials.filter(m=>!m.hidden).map(m=>{
+  const kind=readPrint3D(m.name)[0];
+  const words=p3Words(m.name),idx=words.findIndex(w=>colors.has(w));
+  const color=idx<0?'':caps([words[idx],tones.has(words[idx+1])?words[idx+1]:''].join(' '));
+  const type=kind?kind.toUpperCase().split(' ').map((w,k)=>!k||w.length<=2?w:caps(w.toLowerCase())).join(' '):'';
+  return {color,type};
+ });
+ const make=values=>[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+ const q=p3Words(typedType),matches=options.filter(o=>q.every(w=>p3Words(o.type).some(t=>t.includes(w))));
+ return {types:make(options.map(o=>o.type)),colors:make((matches.length?matches:options).map(o=>o.color))};
+}
 function openPrint3D(o=null,i=null){
  const d=document.createElement('dialog');
  d.className='p3preview';
@@ -5095,26 +5110,37 @@ function openPrint3D(o=null,i=null){
  <textarea class="input" rows="4" maxlength="12000" aria-label="Dados do Bambu Studio" placeholder="Cole o print ou o texto do fatiamento com Ctrl+V."></textarea>
  <div class="p3tools"><button class="button small soft" data-p3="paste">Colar</button><button class="button small" data-p3="image">Abrir imagem</button><button class="button small" data-p3="example">Usar exemplo</button><button class="button small" data-p3="clear">Limpar</button></div>
  <input type="file" accept="image/*" hidden><img hidden class="p3shot" alt="Print do fatiamento" style="max-width:100%;max-height:240px;object-fit:contain"><button type="button" class="button small soft p3sample" hidden>Ler cor do quadradinho</button><small role="status" class="p3status"></small>
- <div class="p3fields">${['Tipo de filamento (editável)','Cor lida','Peso total da placa (g)','Tempo'].map((label,i)=>'<label>'+label+'<input class="input" '+(i===1?'readonly ':'')+'placeholder="'+['Ex.: PLA, PETG','Não identificada','Ex.: 18,5','Ex.: 1h 12min'][i]+'"></label>').join('')}</div>
+ <div class="p3fields">${['Tipo de filamento','Cor do filamento','Peso total da placa (g)','Tempo'].map((label,i)=>'<label>'+label+'<input class="input" '+(i===0?'autocomplete="off" data-p3-list="types" ':i===1?'autocomplete="off" data-p3-list="colors" ':'')+'placeholder="'+['Digite ou selecione: PLA','Digite ou selecione: Preto','Ex.: 18,5','Ex.: 1h 12min'][i]+'"></label>').join('')}</div>
  <div class="p3fields p3details">${['Peça','Suporte','Purga'].map(x=>'<label>'+x+' (g)<input class="input" inputmode="decimal"></label>').join('')}</div>
 
  <div class="p3tools"><button class="button soft" data-p3="copy">Copiar resumo</button><button class="button primary" data-p3="review">Conferir material</button></div>
  <output aria-live="polite">Confira os dados reconhecidos e ajuste os campos. A consulta não desconta material.</output></section></div>`;
  const area=d.querySelector('textarea'),out=d.querySelector('output'),fields=[...d.querySelectorAll('.p3fields input')].slice(0,4);
  const syncPanel=p3Panel(d,o,i,fields);
- const parse=(action='paste')=>{const raw=area.value,values=readPrint3D(raw),{parts,reels,needsReview}=p3ReadDetails(raw);values[2]=parts[3];d.querySelectorAll(".p3details input").forEach((el,k)=>el.value=parts[k]);fields.forEach((el,i)=>el.value=values[i]);syncPanel(action==='image'?'paste':action,reels);out.textContent=needsReview?'Os pesos lidos não batem. Confira o total no Bambu Studio e digite os gramas corretos em cada linha. Nada foi descontado.':'Confira o rolo e os gramas de cada linha. A prévia não desconta material.';};
+ const suggestions=['types','colors'].map((key,k)=>{
+  const list=document.createElement('datalist');list.id='p3-'+key+'-'+rand();
+  fields[k].setAttribute('list',list.id);d.append(list);return list;
+ });
+ const refreshSuggestions=()=>{
+  const choices=p3StockSuggestions(p3Filaments(),fields[0].value);
+  suggestions.forEach((list,k)=>list.replaceChildren(...choices[k?'colors':'types'].map(v=>new Option(v,v))));
+ };
+ refreshSuggestions();
+ const parse=(action='paste')=>{const raw=area.value,values=readPrint3D(raw),{parts,reels,needsReview}=p3ReadDetails(raw);values[2]=parts[3];d.querySelectorAll(".p3details input").forEach((el,k)=>el.value=parts[k]);fields.forEach((el,i)=>el.value=values[i]);refreshSuggestions();syncPanel(action==='image'?'paste':action,reels);out.textContent=needsReview?'Os pesos lidos não batem. Confira o total no Bambu Studio e digite os gramas corretos em cada linha. Nada foi descontado.':'Confira o rolo e os gramas de cada linha. A prévia não desconta material.';};
  const images=p3Images(d,area,parse,(color,automatic=false)=>{
   const status=d.querySelector('.p3status');
   if(automatic&&fields[1].value)return;
   if(!syncPanel(automatic?'visual':'swatch',[fields[0].value,color])){status.textContent='Cor sugerida: '+color+'. Como há mais de uma linha, confira a cor e escolha o cadastro na linha certa.';return;}
   fields[1].value=color;
+  refreshSuggestions();
   status.textContent=(automatic?'Sugestão automática de cor: ':'Cor sugerida pelo quadradinho: ')+color+'. Confira com o rolo que você usou.';
  });
  area.oninput=()=>parse('paste');
  fields.forEach((el,k)=>el.oninput=()=>{
-  if(k===0){
-   const filtered=syncPanel('type',[el.value.trim(),fields[1].value.trim()]);
-   out.textContent=filtered?'Tipo editado. Confira e selecione o filamento cadastrado na linha.':'Tipo editado. Com várias linhas, escolha o cadastro de cada filamento.';
+  if(k<2){
+   refreshSuggestions();
+   const filtered=syncPanel('type',[fields[0].value.trim(),fields[1].value.trim()]);
+   out.textContent=filtered?'Confira o filamento cadastrado na linha. Uma seleção existente não muda.':'Com várias linhas, escolha o cadastro de cada filamento.';
   }else out.textContent='Alterações apenas na prévia.';
  });
  d.onkeydown=e=>{e.stopPropagation();};
