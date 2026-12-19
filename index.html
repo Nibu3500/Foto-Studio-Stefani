@@ -4796,6 +4796,7 @@ function p3Panel(d,o,i,fields){
 function p3ReadDetails(text){
  const weights=s=>Array.from(s.matchAll(/(\d+(?:[.,]\d+)?)\s*g\b/gi),m=>m[1]);
  const lines=text.split(/\r?\n/),data=['','','',''],reels=[];
+ let needsReview=false,tableComplete=false,tower='';
  const keys=[/objetos?|objects?|modelo|model\b|peça/i,/suportes?|supports?/i,/purga|flush(?:ed)?|desperdício/i,/\btotal\b/i];
  const overall=lines.filter(line=>/^\s*(?:peso\s+)?(?:grand\s+)?total(?:\s+(?:geral|da placa|de filamento))?\s*[:=]?\s+\d+(?:[.,]\d+)?\s*g\s*$/i.test(line)||/^\s*(?:peso\s+)?(?:grand\s+)?total(?:\s+(?:geral|da placa|de filamento))?\s*[:=]\s*\d+(?:[.,]\d+)?\s*g\s*$/i.test(line));
  for(const line of lines){
@@ -4816,11 +4817,22 @@ function p3ReadDetails(text){
   for(const row of lines.slice(j+1,j+15)){
    if(!row.trim())continue;
    const g=weights(row);
+   const meters=Array.from(row.matchAll(/(\d+(?:[.,]\d+)?)\s*m\b/gi),m=>Number(m[1].replace(',','.')));
+   if(!g.length&&meters.length===cols.length){table.push({row,g:[],meters});continue;}
    if(g.length!==cols.length)break;
-   table.push({row,g});
+   if(table.length&&!table.at(-1).g.length){const prior=table.at(-1);prior.row+=' '+row;prior.g=g;}
+   else table.push({row,g,meters});
   }
-  const explicit=table.filter(x=>/^\s*(?:grand\s+)?total\b/i.test(x.row));
-  const normal=table.filter(x=>!explicit.includes(x));
+  const complete=table.filter(x=>x.g.length===cols.length);
+  const explicit=complete.filter(x=>/^\s*(?:grand\s+)?total\b/i.test(x.row));
+  const normal=complete.filter(x=>!explicit.includes(x));
+  for(const x of complete){
+   if(x.meters?.length!==cols.length)continue;
+   for(let n=0;n<x.g.length;n++){
+    const g=p3Grams(x.g[n]),m=x.meters[n];
+    if(g!==null&&m>=0.01&&g/m>30){x.g[n]='';needsReview=true;}
+   }
+  }
   const idx=cols.findIndex(x=>x[1]===3);
   if(normal.length>1){
    ambiguous=true;
@@ -4830,16 +4842,27 @@ function p3ReadDetails(text){
    }
   }
   const pick=explicit.length===1?explicit[0]:!explicit.length&&!ambiguous&&normal.length===1?normal[0]:null;
-  if(pick)cols.forEach(([,k],n)=>{if(k<4)data[k]=pick.g[n];});
+  if(pick){tableComplete=true;cols.forEach(([,k],n)=>{if(k<4)data[k]=pick.g[n];else tower=pick.g[n];});}
   break;
  }
  if(overall.length===1)data[3]=weights(overall[0])[0];
  if(reels.length>1)ambiguous=true;
- if(!reels.length&&!ambiguous&&data[3]){
-  const [type,color]=readPrint3D(text);
-  if(type&&color)reels.push({type,color,weight:data[3]});
+ const plate=p3Grams(data[3]);
+ const zeroOrGrams=v=>/^0+(?:[.,]0+)?$/.test(v)?0:p3Grams(v);
+ if(plate!==null){
+  for(let k=0;k<3;k++)if((p3Grams(data[k])??0)>plate+.02){data[k]='';needsReview=true;}
+  const parts=[data[0],data[1],data[2],tower].filter(v=>v!=='').map(zeroOrGrams);
+  if(tableComplete&&parts.length>=2&&parts.every(v=>v!==null)&&Math.abs(parts.reduce((x,y)=>x+y,0)-plate)>.04&&!needsReview){
+   needsReview=true;
+   if(parts.reduce((x,y)=>x+y,0)<plate) data[3]='';
+  }
  }
- return {parts:data,reels};
+ if(!reels.length&&!ambiguous&&(data[3]||needsReview)){
+  const [type,color]=readPrint3D(text);
+  reels.push({type:needsReview?'':type,color:needsReview?'':color,weight:needsReview?'':data[3]});
+ }
+ if(needsReview)for(const reel of reels)reel.weight='';
+ return {parts:data,reels,needsReview};
 }
 function p3OCRFrame(){
  window.onmessage=async e=>{
@@ -4963,7 +4986,7 @@ function openPrint3D(o=null,i=null){
  <output aria-live="polite">Confira os dados reconhecidos e ajuste os campos. A consulta não desconta material.</output></section></div>`;
  const area=d.querySelector('textarea'),out=d.querySelector('output'),fields=[...d.querySelectorAll('.p3fields input')].slice(0,4);
  const syncPanel=p3Panel(d,o,i,fields);
- const parse=(action='paste')=>{const raw=area.value,values=readPrint3D(raw),{parts,reels}=p3ReadDetails(raw);values[2]=parts[3];d.querySelectorAll(".p3details input").forEach((el,k)=>el.value=parts[k]);fields.forEach((el,i)=>el.value=values[i]);syncPanel(action==='image'?'paste':action,reels);out.textContent='Confira o rolo e os gramas de cada linha. A prévia não desconta material.';};
+ const parse=(action='paste')=>{const raw=area.value,values=readPrint3D(raw),{parts,reels,needsReview}=p3ReadDetails(raw);values[2]=parts[3];d.querySelectorAll(".p3details input").forEach((el,k)=>el.value=parts[k]);fields.forEach((el,i)=>el.value=values[i]);syncPanel(action==='image'?'paste':action,reels);out.textContent=needsReview?'Os pesos lidos não batem. Confira o total no Bambu Studio e digite os gramas corretos em cada linha. Nada foi descontado.':'Confira o rolo e os gramas de cada linha. A prévia não desconta material.';};
  const images=p3Images(d,area,parse);
  area.oninput=()=>parse('paste');
  fields.forEach(el=>el.oninput=()=>{out.textContent='Alterações apenas na prévia.';});
