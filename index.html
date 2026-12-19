@@ -959,9 +959,11 @@ html[data-theme="dark"] .v16-symbol{background:linear-gradient(135deg,#423568,#6
 .os-v23-item-value{font-size:13px;color:var(--accent);white-space:nowrap}
 .os-v23-item-fields{padding:12px 15px;border-top:1px solid var(--line)}
 .os-v23-item-fields[hidden]{display:none!important}
-.os-v23-service-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.os-v23-service-grid>.field.full{grid-column:span 2}
-.os-v23-service-grid>.field{min-width:0}
+.os-v23-service-grid.formgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.os-v23-service-grid>.field.full{grid-column:1/-1}
+.os-v23-field-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.os-v23-description-pair{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.os-v23-service-grid .field{min-width:0}
 .os-v23-service-grid .v6-i-subtotal{display:flex;flex-direction:column;justify-content:flex-end}
 .os-v23-service-grid .v6-i-subtotal strong{font-size:15px}
 .os-v23-item-extra{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px}
@@ -977,7 +979,7 @@ html[data-theme="dark"] .v16-symbol{background:linear-gradient(135deg,#423568,#6
 .os-v23-delivery-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .os-v23-date-hint{display:block;margin-top:5px;color:var(--muted);font-size:10px;line-height:1.35}
 .os-v23-form .v20-service-suggest{z-index:60}
-@media(max-width:780px){.os-v23-service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.os-v23-service-grid>.field.full{grid-column:1/-1}.os-v23-item-head{flex-wrap:wrap}.os-v23-item-value{margin-left:auto}}
+@media(max-width:780px){.os-v23-item-head{flex-wrap:wrap}.os-v23-item-value{margin-left:auto}}
 @media(max-width:520px){.os-v23-client-grid,.os-v23-delivery-grid{grid-template-columns:1fr}.os-v23-meta input{width:116px}.os-v23-card{padding:12px}#modalRoot .os-v23-official-modal .modal-content{padding:10px}.os-v23-item-head .button{padding:5px 7px}#modalRoot .os-v23-official-modal .modal-footer{gap:8px}}
 
 
@@ -3172,15 +3174,21 @@ function newOS(id,addItem=false){
  <div class="os-v23-item-fields" ${isClosed?'hidden':''}>
  <div class="formgrid os-v23-service-grid">
  ${field('Tipo de serviço *',`<div class="v20-service-combo"><input class="input v6-i-service" autocomplete="off" spellcheck="true" required placeholder="Digite para localizar ou corrigir..." value="${safe(i.service||'')}"><div class="v20-service-suggest" hidden></div><button type="button" class="button soft small p3open" ${isPrint3D(i.service)?'':'hidden'}>Prévia da Bambu A1</button></div>`,true)}
- ${field('Descrição (opcional)',`<input class="input v6-i-desc" maxlength="150" value="${safe(i.description||'')}" placeholder="Ex.: banner promocional">`,true)}
+ <div class="os-v23-field-pair os-v23-description-pair">
+ ${field('Descrição (opcional)',`<input class="input v6-i-desc" maxlength="150" value="${safe(i.description||'')}" placeholder="Ex.: banner promocional">`)}
  ${field('Quantidade',`<input type="number" class="input v6-i-qty" min="0.001" step="any" value="${safe(i.quantity||1)}" required>`)}
+ </div>
+ <div class="os-v23-field-pair">
  ${field('Largura (cm)',`<input type="number" class="input v6-i-width" min="0" step="0.1" value="${i.widthCm??''}">`)}
  ${field('Altura (cm)',`<input type="number" class="input v6-i-height" min="0" step="0.1" value="${i.heightCm??''}">`)}
+ </div>
+ <div class="os-v23-field-pair">
  ${field('Valor total do serviço (R$)',`<input type="number" class="input v6-i-total" min="0" step="0.01" placeholder="0,00" value="${totalValue}">`)}
+ ${field('Valor unitário (R$)',`<input type="number" class="input v6-i-price" min="0" step="any" placeholder="0,00" value="${i.unitPrice===null||i.unitPrice===undefined?'':safe(i.unitPrice)}">`)}
+ </div>
  <div class="field v6-i-subtotal"><label>Total deste serviço</label><strong>${i.unitPrice===null||i.unitPrice===undefined?'A definir':brl(i.total||0)}</strong></div>
  <details class="os-v23-item-extra"><summary>Mais opções do serviço</summary>
  <div class="formgrid">
- ${field('Valor unitário (R$)',`<input type="number" class="input v6-i-price" min="0" step="any" placeholder="0,00" value="${i.unitPrice===null||i.unitPrice===undefined?'':safe(i.unitPrice)}">`)}
  ${field('Etapa deste serviço',`<select class="select v6-i-status">${options(ITEM_STAGES,ITEM_STAGES.includes(i.status)?i.status:'A produzir')}</select>`)}
  ${field('Origem do material',`<select class="select v6-i-origin"><option value="" ${!i.materialOrigin?'selected':''}>Não definido</option><option value="normal" ${i.materialOrigin==='normal'?'selected':''}>Estoque / bobina</option><option value="avulso" ${i.materialOrigin==='avulso'?'selected':''}>♻ Avulso / sobra</option></select>`)}
  </div></details>
