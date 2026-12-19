@@ -4781,14 +4781,20 @@ function p3Panel(d,o,i,fields){
  });
  add();
  return (action,recognized=[])=>{
-  if(action==='swatch'){
+  if(action==='type'){
+   if(extra.children.length!==1)return false;
+   const row=extra.firstElementChild,search=row.querySelector('.p3search'),sel=row.querySelector('select');
+   if(!sel.value){search.value=recognized.filter(Boolean).join(' ');search.oninput();paint();}
+   return true;
+  }
+  if(action==='swatch'||action==='visual'){
    const [type,color]=recognized;
    if(extra.children.length!==1)return false;
    const row=extra.firstElementChild,search=row.querySelector('.p3search'),sel=row.querySelector('select');
    if(sel.value)return true; // A cor lida não substitui um cadastro já escolhido.
    search.value=color;search.oninput();
    const match=p3PreferredReel(p3StockMatches(mats(),type,color));
-   if(match&&Array.from(sel.options).some(opt=>opt.value===match.id))sel.value=match.id;
+   if(action==='swatch'&&match&&Array.from(sel.options).some(opt=>opt.value===match.id))sel.value=match.id;
    paint();return true;
   }
   if(['example','clear','paste'].includes(action)){
@@ -4918,6 +4924,44 @@ function p3SampleColor(rgba){
  const top=[...counts].sort((a,b)=>b[1]-a[1])[0];
  return top&&top[1]>=rgba.length/4*.67?top[0]:'';
 }
+function p3SingleSwatch(img,w,h){
+ const pix=img.data,visited=new Uint8Array(w*h),queue=new Int32Array(w*h),candidates=[];
+ const x0=Math.round(w*.10),x1=Math.round(w*.90),y0=Math.round(h*.48),y1=Math.round(h*.91);
+ const base=Math.min(w,h),minSize=Math.max(7,Math.round(base*.022)),maxSize=Math.round(base*.13);
+ const dark=i=>{
+  const R=pix[i*4],G=pix[i*4+1],B=pix[i*4+2],high=Math.max(R,G,B);
+  return high<110||(high-Math.min(R,G,B)>95&&high>110);
+ };
+ const light=(x,y)=>{
+  if(x<0||y<0||x>=w||y>=h)return false;
+  const i=(y*w+x)*4;
+  return Math.min(pix[i],pix[i+1],pix[i+2])>=130;
+ };
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+  const key=y*w+x;
+  if(visited[key])continue;
+  visited[key]=1;if(!dark(key))continue;
+  let L=x,R=x,T=y,B=y,size=1;queue[0]=key;
+  for(let p=0;p<size;p++){
+   const j=queue[p],u=j%w,v=(j-u)/w;
+   L=Math.min(L,u);R=Math.max(R,u);T=Math.min(T,v);B=Math.max(B,v);
+   for(const [qx,qy] of [[u-1,v],[u+1,v],[u,v-1],[u,v+1]]){
+    if(qx<x0||qx>=x1||qy<y0||qy>=y1)continue;
+    const k=qy*w+qx;if(visited[k])continue;visited[k]=1;if(dark(k))queue[size++]=k;
+   }
+  }
+  const rw=R-L+1,rh=B-T+1;
+  if(rw<minSize||rh<minSize||rw>maxSize||rh>maxSize||rw/rh<.76||rw/rh>1.6||size/(rw*rh)<.67)continue;
+  const midX=(L+R)>>1,midY=(T+B)>>1,pad=Math.max(3,Math.round(Math.min(rw,rh)*.24));
+  const around=[[L-pad,midY],[R+pad,midY],[midX,T-pad],[midX,B+pad],[L-pad,T-pad],[R+pad,B+pad],[R+pad,T-pad],[L-pad,B+pad]];
+  if(around.filter(([qx,qy])=>light(qx,qy)).length<7)continue;
+  const rgba=[];
+  for(let yy=T+2;yy<B-1;yy++)for(let xx=L+2;xx<R-1;xx++){const k=(yy*w+xx)*4;rgba.push(pix[k],pix[k+1],pix[k+2],pix[k+3]);}
+  const color=p3SampleColor(rgba);
+  if(color)candidates.push(color);
+ }
+ return candidates.length===1?candidates[0]:'';
+}
 function p3Images(d,area,parse,onSwatch){
  const preview=d.querySelector('.p3shot'),status=d.querySelector('.p3status'),file=d.querySelector('[type=file]');
  let url='',frame,timer,version=0,pickColor=false;
@@ -4959,6 +5003,15 @@ function p3Images(d,area,parse,onSwatch){
    if(type)d.querySelector('.p3data .p3fields input').value=type;
   }
   status.textContent='Confira os dados lidos e os gramas de cada filamento. Se faltar informação, selecione o rolo e preencha a linha.';
+  if(d.querySelectorAll('.p3roll-row').length!==1||!/\bagrupamen\s*to\s+de\s+filamentos\b|\bfilament\s+grouping\b/i.test(raw+'\n'+alternate))return;
+  try{
+   const w=preview.naturalWidth,h=preview.naturalHeight,scale=Math.min(1,540/w,850/h);
+   if(!w||!h||w*scale<100)return;
+   const canvas=document.createElement('canvas');canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+   const ctx=canvas.getContext('2d');ctx.drawImage(preview,0,0,canvas.width,canvas.height);
+   const color=p3SingleSwatch(ctx.getImageData(0,0,canvas.width,canvas.height),canvas.width,canvas.height);
+   if(color)onSwatch(color,true);
+  }catch{}
  }
  async function show(blob){
   if(!blob)return;
@@ -5042,7 +5095,7 @@ function openPrint3D(o=null,i=null){
  <textarea class="input" rows="4" maxlength="12000" aria-label="Dados do Bambu Studio" placeholder="Cole o print ou o texto do fatiamento com Ctrl+V."></textarea>
  <div class="p3tools"><button class="button small soft" data-p3="paste">Colar</button><button class="button small" data-p3="image">Abrir imagem</button><button class="button small" data-p3="example">Usar exemplo</button><button class="button small" data-p3="clear">Limpar</button></div>
  <input type="file" accept="image/*" hidden><img hidden class="p3shot" alt="Print do fatiamento" style="max-width:100%;max-height:240px;object-fit:contain"><button type="button" class="button small soft p3sample" hidden>Ler cor do quadradinho</button><small role="status" class="p3status"></small>
- <div class="p3fields">${['Filamento lido','Cor lida','Peso total da placa (g)','Tempo'].map((label,i)=>'<label>'+label+'<input class="input" '+(i<2?'readonly ':'')+'placeholder="'+['Não identificado','Não identificada','Ex.: 18,5','Ex.: 1h 12min'][i]+'"></label>').join('')}</div>
+ <div class="p3fields">${['Tipo de filamento (editável)','Cor lida','Peso total da placa (g)','Tempo'].map((label,i)=>'<label>'+label+'<input class="input" '+(i===1?'readonly ':'')+'placeholder="'+['Ex.: PLA, PETG','Não identificada','Ex.: 18,5','Ex.: 1h 12min'][i]+'"></label>').join('')}</div>
  <div class="p3fields p3details">${['Peça','Suporte','Purga'].map(x=>'<label>'+x+' (g)<input class="input" inputmode="decimal"></label>').join('')}</div>
 
  <div class="p3tools"><button class="button soft" data-p3="copy">Copiar resumo</button><button class="button primary" data-p3="review">Conferir material</button></div>
@@ -5050,14 +5103,20 @@ function openPrint3D(o=null,i=null){
  const area=d.querySelector('textarea'),out=d.querySelector('output'),fields=[...d.querySelectorAll('.p3fields input')].slice(0,4);
  const syncPanel=p3Panel(d,o,i,fields);
  const parse=(action='paste')=>{const raw=area.value,values=readPrint3D(raw),{parts,reels,needsReview}=p3ReadDetails(raw);values[2]=parts[3];d.querySelectorAll(".p3details input").forEach((el,k)=>el.value=parts[k]);fields.forEach((el,i)=>el.value=values[i]);syncPanel(action==='image'?'paste':action,reels);out.textContent=needsReview?'Os pesos lidos não batem. Confira o total no Bambu Studio e digite os gramas corretos em cada linha. Nada foi descontado.':'Confira o rolo e os gramas de cada linha. A prévia não desconta material.';};
- const images=p3Images(d,area,parse,color=>{
+ const images=p3Images(d,area,parse,(color,automatic=false)=>{
   const status=d.querySelector('.p3status');
-  if(!syncPanel('swatch',[fields[0].value,color])){status.textContent='Cor sugerida: '+color+'. Como há mais de uma linha, confira a cor e escolha o cadastro na linha certa.';return;}
+  if(automatic&&fields[1].value)return;
+  if(!syncPanel(automatic?'visual':'swatch',[fields[0].value,color])){status.textContent='Cor sugerida: '+color+'. Como há mais de uma linha, confira a cor e escolha o cadastro na linha certa.';return;}
   fields[1].value=color;
-  status.textContent='Cor sugerida pelo quadradinho: '+color+'. Confira com o rolo que você usou.';
+  status.textContent=(automatic?'Sugestão automática de cor: ':'Cor sugerida pelo quadradinho: ')+color+'. Confira com o rolo que você usou.';
  });
  area.oninput=()=>parse('paste');
- fields.forEach(el=>el.oninput=()=>{out.textContent='Alterações apenas na prévia.';});
+ fields.forEach((el,k)=>el.oninput=()=>{
+  if(k===0){
+   const filtered=syncPanel('type',[el.value.trim(),fields[1].value.trim()]);
+   out.textContent=filtered?'Tipo editado. Confira e selecione o filamento cadastrado na linha.':'Tipo editado. Com várias linhas, escolha o cadastro de cada filamento.';
+  }else out.textContent='Alterações apenas na prévia.';
+ });
  d.onkeydown=e=>{e.stopPropagation();};
  d.onclose=()=>d.remove();
  d.onclick=async e=>{
