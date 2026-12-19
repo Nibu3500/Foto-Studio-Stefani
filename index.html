@@ -3528,7 +3528,7 @@ function newOS(id,addItem=false){
    const preview=wrap.querySelector('.p3open');
    if(preview)preview.hidden=!isPrint3D(input.value);
    collectItems();updateTotals();
-   if(isPrint3D(input.value))openPrint3D();
+   // A tela 3D abre apenas no fluxo de produção, não ao selecionar o serviço.
   }
  });
  $('#v6ItemList').addEventListener('focusin',e=>{if(e.target.classList.contains('v6-i-service'))v23ServiceSuggestions(e.target);});
