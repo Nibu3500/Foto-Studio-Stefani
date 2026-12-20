@@ -4613,7 +4613,8 @@ function readPrint3D(text){
  const material=find(/\b((?:PLA|PETG|ABS|ASA|TPU|PA|PC|PVA)\b(?:[ -](?:Basic|Matte|Silk|HF|CF|Plus|Pro))?\+?)/i);
  const color=find(/(?:cor|colou?r)[ \t]*[:=][ \t]*([^\n,;|·]+)/i)||find(/(#[\da-f]{6}\b|\b(?:preto|branco|amarelo|azul|verde|rosa|magenta|vermelho|cinza|laranja|roxo|black|white|yellow|blue|red|green)\b)/i);
  const weight=find(/total[^\n]*?([\d]+(?:[.,]\d+)?)\s*g\b/i)||find(/(\d+(?:[.,]\d+)?)\s*g\b/i);
- const time=find(/(?:tempo total(?: de impressão)?|total (?:printing )?time)[^\d\n]*(\d+\s*h\s*(?:\d+\s*m(?:in)?)?|\d+\s*m(?:in)?|\d+:\d\d(?::\d\d)?)/i)||find(/\b(\d+\s*h\s*(?:\d+\s*m(?:in)?)?|\d+\s*min|\d+:\d\d(?::\d\d)?)\b/i);
+ const units='(?:\\d+\\s*h\\s*(?:\\d+\\s*m(?:in)?)?\\s*(?:\\d+\\s*s)?|\\d+\\s*m(?:in)?\\s*(?:\\d+\\s*s)?|\\d+\\s*s|\\d+:\\d\\d(?::\\d\\d)?)';
+ const time=find(new RegExp('(?:tempo total(?: de impressão)?|total (?:printing )?time)[^\\d\\n]*('+units+')','i'))||find(new RegExp('\\b('+units+')\\b','i'));
  return [material,color,weight,time];
 }
 function p3Words(value){
@@ -4763,10 +4764,11 @@ function p3Panel(d,o,i,fields){
   warning.textContent=mismatch?'O print indicou '+dec(plate,3)+' g. Confirme o total digitado só se você conferiu os pesos por rolo.':readReview?'Total sugerido a partir do print. Confira se usou um único filamento e se os gramas estão corretos antes de finalizar.':'';
   panel.querySelector('[data-job="confirm-total"]').hidden=!mismatch;
  }
- function add({id='',weight='',hint=''}={}){
+ function add({id='',weight='',hint='',slot=0}={}){
   const row=document.createElement('div');row.className='p3row p3roll-row';
   row.innerHTML='<div class="p3pick"><label>Buscar filamento<input class="input p3search" type="search" placeholder="Ex.: preto, PLA ou PETG" autocomplete="off"></label><div class="p3stockhits" aria-label="Filamentos encontrados"></div><select hidden aria-label="Cadastro do filamento vinculado"></select><div class="p3reelcard"></div></div><label>Consumo (g)<input class="input p3grams" aria-label="Consumo em gramas" placeholder="Gramas" inputmode="decimal"></label><div><small>Custo do filamento</small><strong class="p3cost">—</strong></div><button class="button small" type="button" aria-label="Remover filamento">×</button>';
   const search=row.querySelector('.p3search'),sel=row.querySelector('select'),results=row.querySelector('.p3stockhits');
+  if(slot){const badge=document.createElement('small');badge.textContent='Linha '+slot+' do print · '+(hint?'Cor sugerida: '+hint:'Cor não identificada');row.querySelector('.p3pick').prepend(badge);}
   const filter=(keep,show=!!search.value.trim())=>{
    const q=p3Words(search.value),all=mats(),items=all.filter(m=>q.every(w=>p3Words(m.name).some(part=>part.includes(w))||w==='basic'&&!p3Words(m.name).some(part=>['matte','silk','plus','cf','hf','pro','fosco','acetinado'].includes(part)))).sort((a,b)=>(stockBaseQty(a)<=0)-(stockBaseQty(b)<=0)||stockBaseQty(a)-stockBaseQty(b)||a.name.localeCompare(b.name,'pt-BR'));
    sel.replaceChildren(new Option('',''),...all.map(m=>new Option(m.name,m.id)));
@@ -4837,7 +4839,7 @@ function p3Panel(d,o,i,fields){
    sample=action==='example';readReview=recognized.some(entry=>entry.review===true);extra.replaceChildren();
    for(const entry of recognized){
     const matches=p3StockMatches(mats(),entry.type,entry.color);
-    add({id:p3PreferredReel(matches)?.id||'',weight:entry.weight||'',hint:matches.length?entry.color:''});
+    add({id:p3PreferredReel(matches)?.id||'',weight:entry.weight||'',hint:entry.color||'',slot:entry.slot||0});
    }
    if(!extra.children.length)add();
   }
@@ -4857,7 +4859,7 @@ function p3ReadDetails(text){
   return line.replace(/(^|\s)(\d+[.,]\d{2})9(?=\s|$)/g,'$1$2 g');
  }),data=['','','',''],reels=[];
  let needsReview=false,tableComplete=false,tower='';
- const keys=[/objetos?|objects?|modelo|model\b|peça/i,/suportes?|supports?/i,/purga|flush(?:ed)?|desperdício/i,/\btotal\b/i];
+ const keys=[/objetos?|objects?|modelo|model\b|peça/i,/suportes?|supports?/i,/purga|flush(?:ed)?|desperdício|\bcorado\b/i,/\btotal\b/i];
  const overall=lines.filter(line=>/^\s*(?:peso\s+)?(?:grand\s+)?total(?:\s+(?:geral|da placa|de filamento))?\s*[:=]?\s+\d+(?:[.,]\d+)?\s*g\s*$/i.test(line)||/^\s*(?:peso\s+)?(?:grand\s+)?total(?:\s+(?:geral|da placa|de filamento))?\s*[:=]\s*\d+(?:[.,]\d+)?\s*g\s*$/i.test(line));
  for(const line of lines){
   const ws=weights(line);
@@ -4898,7 +4900,7 @@ function p3ReadDetails(text){
    ambiguous=true;
    if(!reels.length)for(const x of normal){
     const [type,color]=readPrint3D(x.row);
-    reels.push({type,color,weight:x.g[idx]});
+    reels.push({type,color,weight:x.g[idx],slot:reels.length+1});
    }
   }
   const pick=explicit.length===1?explicit[0]:!explicit.length&&!ambiguous&&normal.length===1?normal[0]:null;
@@ -4924,6 +4926,44 @@ function p3ReadDetails(text){
  if(needsReview)for(const reel of reels)reel.weight='';
  return {parts:data,reels,needsReview,multi:ambiguous||reels.length>1};
 }
+function p3ReadTotalStrip(text){
+ const rows=[];let meter=null;
+ for(const line of text.split(/\r?\n/)){
+  const m=line.match(/^\s*([0-9O]+(?:[.,][0-9]+)?)\s*m\b/i);
+  if(m){
+   const raw=m[1].replace(/O/gi,'0'),n=Number(raw.replace(',','.'));
+   meter=/[.,]/.test(raw)?n:raw.length>=2?n/100:n;
+   continue;
+  }
+  if(meter===null)continue;
+  const g=line.match(/^\s*([0-9O]+(?:[.,][0-9]+)?)\s*(?:[gq9]+)?\s*$/i);
+  if(!g)continue;
+  const raw=g[1].replace(/O/gi,'0'),hasPoint=/[.,]/.test(raw),values=[];
+  if(hasPoint){
+   const fr=raw.split(/[.,]/)[1];
+   if(fr.length===3&&fr.endsWith('9')&&!/\bg\s*$/i.test(line))values.push(Number(raw.slice(0,-1).replace(',','.')));
+   else if(fr.length<=3)values.push(Number(raw.replace(',','.')));
+  }else{
+   const n=Number(raw);
+   values.push(n);if(raw.length>=2)values.push(n/100);
+  }
+  const allowed=values.filter(n=>Number.isFinite(n)&&n>0&&(meter<.015||n/meter>=.25&&n/meter<=22));
+  rows.push({weights:[...new Set(allowed)],meter});meter=null;
+ }
+ if(rows.length<3||rows.length>8||rows.some(r=>!r.weights.length))return null;
+ const last=rows.at(-1),filaments=rows.slice(0,-1),meterSum=filaments.reduce((a,r)=>a+r.meter,0);
+ if(Math.abs(meterSum-last.meter)>.012*rows.length)return null;
+ let solutions=[];
+ for(const total of last.weights){
+  function search(i,chosen,sum){
+   if(solutions.length>2||sum>total+.021)return;
+   if(i===filaments.length){if(Math.abs(sum-total)<=.011)solutions.push({total,weights:chosen});return;}
+   for(const n of filaments[i].weights)search(i+1,[...chosen,n],sum+n);
+  }
+  search(0,[],0);
+ }
+ return solutions.length===1?solutions[0]:null;
+}
 function p3OCRFrame(){
  window.onmessage=async e=>{
   if(e.source!==parent)return;
@@ -4935,11 +4975,45 @@ function p3OCRFrame(){
    worker=await Tesseract.createWorker('por+eng',1,{cacheMethod:'none',workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1'});
    await worker.setParameters({tessedit_pageseg_mode:'6'});
    const result=await worker.recognize(e.data);
-   let alternate='';
-   if(!/filamento[^\n]*modelo[^\n]*total/i.test(result.data.text)){
-    try{await worker.setParameters({tessedit_pageseg_mode:'4'});alternate=(await worker.recognize(e.data)).data.text;}catch{}
+   let alternate='',altWords=[],strip='',box=null;
+   const tx=result.data.text||'';
+   const change=tx.match(/(?:tempos?\s*de\s*troca[^:\n]*|filament\s+change[^:\n]*)[:\s]+(\d+)/i);
+   const multiHint=Number(change?.[1]||0)>0;
+   if(multiHint||/\bcorado\b|\btorre\b/i.test(tx)||!/filamento[^\n]*modelo[^\n]*total/i.test(tx)){
+    try{await worker.setParameters({tessedit_pageseg_mode:'4'});const alt=await worker.recognize(e.data);alternate=alt.data.text||'';altWords=alt.data.words||[];}catch{}
    }
-   parent.postMessage({text:result.data.text,alternate},'*');
+   if(multiHint||/\bcorado\b|\btorre\b/i.test(tx+'\n'+alternate)){
+    try{
+     const im=new Image();im.src=e.data;await im.decode();
+     function locate(words){
+      const t=words.filter(w=>/^total$/i.test(w.text.trim())&&w.bbox.x0>im.width*.5);
+      for(const total of t){
+       const y=(total.bbox.y0+total.bbox.y1)/2,near=w=>Math.abs((w.bbox.y0+w.bbox.y1)/2-y)<im.height*.027;
+       const model=words.find(w=>/^(modelo|model)$/i.test(w.text.trim())&&near(w)&&w.bbox.x0<total.bbox.x0);
+       const first=words.find(w=>/^(filamento|filament)$/i.test(w.text.trim())&&near(w)&&w.bbox.x0<model?.bbox.x0);
+       if(!first||!model)continue;
+       const bottom=words.filter(w=>/^(tempos?|custo|estimativa|cost|time)$/i.test(w.text.trim())&&w.bbox.y0>total.bbox.y1+im.height*.10&&w.bbox.x0<im.width*.36).sort((a,b)=>a.bbox.y0-b.bbox.y0)[0];
+       if(!bottom)continue;
+       const x0=Math.max(0,Math.round(total.bbox.x0-im.width*.04)),x1=Math.min(im.width,Math.round(total.bbox.x1+im.width*.065));
+       const y0=total.bbox.y1,y1=Math.min(im.height,Math.round(bottom.bbox.y0+im.height*.009));
+       if(y1-y0<im.height*.10||y1-y0>im.height*.55||x1-x0<12)continue;
+       return {x0,x1,y0,y1,left0:Math.max(0,first.bbox.x0-im.width*.025),left1:first.bbox.x0+(first.bbox.x1-first.bbox.x0)*.53};
+      }
+      return null;
+     }
+     const b=locate(result.data.words||[])||locate(altWords);
+     if(b){
+      const c=document.createElement('canvas'),w=b.x1-b.x0,h=b.y1-b.y0,scale=Math.min(2,560/w);
+      c.width=Math.round(w*scale);c.height=Math.round(h*scale);
+      const g=c.getContext('2d',{willReadFrequently:true});g.filter='grayscale(1) contrast(1.28)';
+      g.drawImage(im,b.x0,b.y0,w,h,0,0,c.width,c.height);
+      await worker.setParameters({tessedit_pageseg_mode:'6'});
+      strip=(await worker.recognize(c.toDataURL())).data.text||'';
+      box={left0:b.left0/im.width,left1:b.left1/im.width,top:b.y0/im.height,bottom:b.y1/im.height};
+     }
+    }catch{}
+   }
+   parent.postMessage({text:tx,alternate,strip,box,multiHint},'*');
   }catch{parent.postMessage({error:true},'*')}
   finally{worker?.terminate()}
  };
@@ -4998,6 +5072,41 @@ function p3SingleSwatch(img,w,h){
  }
  return candidates.length===1?candidates[0]:'';
 }
+function p3TableColors(img,w,h,box,count){
+ const pix=img.data,seen=new Uint8Array(w*h),queue=new Int32Array(w*h),out=[];
+ const x0=Math.max(0,Math.floor(box.left0*w)),x1=Math.min(w,Math.ceil(box.left1*w));
+ const y0=Math.max(0,Math.floor(box.top*h)),y1=Math.min(h,Math.ceil(box.bottom*h));
+ const min=Math.max(4,Math.floor(w*.01)),max=Math.max(min+2,Math.ceil(w*.048));
+ const positive=i=>{
+  const r=pix[i*4],g=pix[i*4+1],b=pix[i*4+2],high=Math.max(r,g,b),low=Math.min(r,g,b);
+  return low>211||(high>140&&high-low>65);
+ };
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+  const k=y*w+x;
+  if(seen[k])continue;
+  seen[k]=1;if(!positive(k))continue;
+  let size=1,L=x,R=x,T=y,B=y;queue[0]=k;
+  for(let i=0;i<size;i++){
+   const c=queue[i],u=c%w,v=(c-u)/w;L=Math.min(L,u);R=Math.max(R,u);T=Math.min(T,v);B=Math.max(B,v);
+   for(const [nx,ny] of [[u-1,v],[u+1,v],[u,v-1],[u,v+1]]){
+    if(nx<x0||nx>=x1||ny<y0||ny>=y1)continue;
+    const idx=ny*w+nx;if(seen[idx])continue;seen[idx]=1;if(positive(idx))queue[size++]=idx;
+   }
+  }
+  const bw=R-L+1,bh=B-T+1;
+  if(bw<min||bh<min||bw>max||bh>max||bw/bh<.73||bw/bh>1.4||size/(bw*bh)<.71)continue;
+  const sample=[];
+  for(let yy=T+1;yy<B;yy++)for(let xx=L+1;xx<R;xx++){
+   const idx=(yy*w+xx)*4;sample.push(pix[idx],pix[idx+1],pix[idx+2],255);
+  }
+  let color=p3SampleColor(sample);
+  if(!color&&sample.length&&sample.filter((_,k)=>k%4===0&&Math.min(sample[k],sample[k+1],sample[k+2])>211).length>=sample.length/4*.70)color='branco';
+  if(color)out.push({x:(L+R)/2,y:(T+B)/2,color});
+ }
+ out.sort((a,b)=>a.y-b.y);
+ if(out.length!==count||out.some(x=>Math.abs(x.x-out[0].x)>w*.04))return [];
+ return out.map(x=>x.color);
+}
 function p3Images(d,area,parse,onSwatch){
  const preview=d.querySelector('.p3shot'),status=d.querySelector('.p3status'),file=d.querySelector('[type=file]');
  let url='',frame,timer,version=0,pickColor=false;
@@ -5033,7 +5142,19 @@ function p3Images(d,area,parse,onSwatch){
   const raw=e.data.text.slice(0,12000),alternate=String(e.data.alternate||'').slice(0,12000);
   const main=p3ReadDetails(raw),second=p3ReadDetails(alternate);
   const useSecond=alternate&&(!main.parts[3]||main.needsReview)&&second.parts[3]&&!second.needsReview;
-  stop();area.value=useSecond?alternate:raw;parse('image');
+  const visual=p3ReadTotalStrip(String(e.data.strip||'').slice(0,4000));
+  let table={multiHint:Boolean(e.data.multiHint),visual:null};
+  if(visual){
+   let colors=[];
+   try{
+    const w=preview.naturalWidth,h=preview.naturalHeight,scale=Math.min(1,540/w),c=document.createElement('canvas');
+    c.width=Math.round(w*scale);c.height=Math.round(h*scale);
+    const ctx=c.getContext('2d');ctx.drawImage(preview,0,0,c.width,c.height);
+    if(e.data.box)colors=p3TableColors(ctx.getImageData(0,0,c.width,c.height),c.width,c.height,e.data.box,visual.weights.length);
+   }catch{}
+   table={multiHint:true,visual,colors,secondaryTime:readPrint3D(alternate)[3]||readPrint3D(raw)[3]};
+  }
+  stop();area.value=useSecond?alternate:raw;parse('image',table);
   if(useSecond&&!/\b(?:PLA|PETG|ABS|ASA|TPU|PA|PC|PVA)\b/i.test(alternate)){
    const type=readPrint3D(raw)[0];
    if(type)d.querySelector('[data-p3-read="type"]').value=type;
@@ -5141,8 +5262,16 @@ function openPrint3D(o=null,i=null){
  const syncPanel=p3Panel(d,o,i,fields);
  fields.push(...['weight','time'].map(k=>d.querySelector('[data-p3-read="'+k+'"]')));
  const pieces=d.querySelector('[data-p3-read="pieces"]'),breakdown=d.querySelector('[data-p3-breakdown]');
- const parse=(action='paste')=>{
-  const raw=area.value,values=readPrint3D(raw),{parts,reels,needsReview,multi}=p3ReadDetails(raw);
+ const parse=(action='paste',table={})=>{
+  const raw=area.value,values=readPrint3D(raw);
+  let {parts,reels,needsReview,multi}=p3ReadDetails(raw);
+  if(table.visual){
+   parts=['','','',table.visual.total.toFixed(2)];
+   reels=table.visual.weights.map((g,k)=>({slot:k+1,type:'',color:table.colors?.[k]||'',weight:g.toFixed(2)}));
+   multi=true;needsReview=false;values[3]=table.secondaryTime||values[3];
+  }else if(table.multiHint&&reels.length<2){
+   multi=true;needsReview=true;reels=[];
+  }
   const usableTotal=p3Grams(parts[3])!==null&&/^\d+[.,]\d{1,3}$/.test(parts[3]);
   const tentative=needsReview&&!multi&&reels.length===1&&usableTotal;
   if(tentative){reels[0].weight=parts[3];reels[0].review=true;}
