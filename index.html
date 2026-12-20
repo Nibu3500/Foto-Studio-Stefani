@@ -625,7 +625,7 @@ dialog.p3preview{padding:0;border:0;border-radius:20px;max-height:92dvh;width:mi
 .p3panel{order:3;grid-column:1/-1;grid-row:2;display:grid;gap:12px;border-top:1px solid var(--line);padding-top:14px;min-width:0}.p3panel summary{cursor:pointer;font-weight:600}.p3panel [role=alert]{color:var(--warn)}.p3reels{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.p3reel{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:13px;overflow-wrap:anywhere}.p3reel span{border:2px solid #8797a6;border-radius:50%;width:44px;height:44px;flex:none;display:grid;place-items:center}.p3reel span:after{content:"";width:16px;height:16px;background:var(--bg);border-radius:50%;border:2px solid #8797a6}.p3row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:6px;margin-bottom:8px}.p3row>*{min-width:0;width:100%}@media(max-width:690px){.p3panel{grid-row:3}}
 .p3extra{display:grid;gap:10px}.p3roll-row.p3row{display:grid;grid-template-columns:minmax(0,2fr) minmax(75px,.85fr) minmax(85px,.95fr) auto;align-items:start;gap:8px;border:1px solid var(--line);padding:10px;border-radius:12px}.p3roll-row label,.p3pick,.p3reelcard{display:grid;gap:5px;min-width:0}.p3roll-row .input,.p3roll-row .select{width:100%;min-width:0}.p3reelcard{overflow-wrap:anywhere}.p3reelcard b{display:flex;align-items:center;gap:6px} .p3reelcard b>i{width:15px;height:15px;border:1px solid var(--line);border-radius:3px;flex:none}.p3reelcard progress{width:100%;height:9px;accent-color:var(--accent)}.p3roll-row .p3cost{display:block;overflow-wrap:anywhere;margin-top:7px}.p3panel .p3reels{display:block;font-weight:750}.p3roll-row small,.p3reelcard{font-size:12px}@media(max-width:540px){.p3roll-row.p3row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.p3pick{grid-column:1/-1}.p3roll-row>.button{align-self:end}}
 .p3summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border:1px solid var(--line);padding:12px;border-radius:12px}.p3summary label{display:grid;gap:5px;font-weight:650}.p3summary small{grid-column:1/-1;color:var(--muted)}.p3stockhits{display:grid;gap:5px;max-height:220px;overflow:auto}.p3stockhits:empty,.p3stockhits[hidden]{display:none!important}.p3stockhits button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;white-space:normal}.p3stockhits small{white-space:nowrap}.p3summary .input{width:100%;min-width:0}@media(max-width:540px){.p3summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.os-v23-accessory[hidden]{display:none!important}.os-v23-accessory{margin:0}.p3basis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:520px}.p3basis label{display:grid;gap:5px;font-weight:650}.p3basis input{width:100%;min-width:0}.p3summary>div{display:grid;gap:4px}.p3summary>div small{font-size:12px}.p3reelcard .v7-meter,.p3stockhits .v7-meter{max-width:none;min-width:0}.p3stockhits .v7-meter{font-size:10px}.p3stockhits .v7-bar{min-width:35px}.p3stockhits .p3stockbalance{display:grid;gap:4px;min-width:80px}.p3summary [data-job="confirm-total"]{grid-column:1/-1;justify-self:start}.p3summary [hidden]{display:none!important}.p3gram-tools{display:grid;gap:6px}.p3gram-tools button{white-space:normal;text-align:left;min-width:0}.p3gram-tools button[hidden]{display:none!important}
+.os-v23-accessory[hidden]{display:none!important}.os-v23-accessory{margin:0}.p3basis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:520px}.p3basis label{display:grid;gap:5px;font-weight:650}.p3basis input{width:100%;min-width:0}.p3summary>div{display:grid;gap:4px}.p3summary>div small{font-size:12px}.p3reelcard .v7-meter,.p3stockhits .v7-meter{max-width:none;min-width:0}.p3stockhits .v7-meter{font-size:10px}.p3stockhits .v7-bar{min-width:35px}.p3stockhits .p3stockbalance{display:grid;gap:4px;min-width:80px}.p3summary [data-job="confirm-total"]{grid-column:1/-1;justify-self:start}.p3summary [hidden]{display:none!important}
 </style>
 
 <style>
@@ -4682,7 +4682,7 @@ function p3Validate(rows){
  if(!lines.length)throw Error('Informe o material consumido.');
  return lines;
 }
-function p3Commit(o,i,rows,kind,time,method,note){
+function p3Commit(o,i,rows,kind,time,method,note,readReview=false){
  if(!window.studioCloudPilot?.isReady?.())throw Error('Aguarde a sincronização antes de registrar.');
  if(!p3CanPrint(o,i)||!db.orders.includes(o))throw Error('Confira a etapa da OS antes de registrar.');
  const failed=kind==='fail',start=kind==='start',before=o.status;
@@ -4691,7 +4691,7 @@ function p3Commit(o,i,rows,kind,time,method,note){
  const label=failed?'Falha 3D':start?'Impressão 3D iniciada':'Impressão 3D concluída';
  const detail=lines.map(l=>l.materialName+' · '+dec(l.qty,3)+' g').join('\n');
  const debit=v18StockEnabled();
- if(!start&&!window.confirm(label+' · OS #'+o.number+'\n'+detail+'\n'+(debit?'Descontar do estoque agora?':'Baixas pausadas. Registrar pendência sem desconto?')))return false;
+ if(!start&&!window.confirm(label+' · OS #'+o.number+'\n'+detail+'\n'+(readReview?'A leitura teve divergência. Confirme estes gramas no Bambu Studio.\n':'')+(debit?'Descontar do estoque agora?':'Baixas pausadas. Registrar pendência sem desconto?')))return false;
  if(!o.items?.length)o.items=[i];
  if(!start){
   if(debit)for(const line of lines){
@@ -4730,7 +4730,7 @@ function p3Panel(d,o,i,fields){
  <div style="max-height:240px;overflow:auto">${logs.map(l=>'<p><b>'+safe(l.stageName)+' · '+safe(l.orderNumber)+' · '+safe(l.client)+'</b><br>'+safe(new Date(l.at).toLocaleString('pt-BR'))+' · '+safe(l.duration||'Tempo não informado')+' · '+safe(l.method)+'<br>'+l.lines.map(x=>safe(x.materialName)+' '+dec(x.qty,3)+' g'+(x.withoutStockDebit?' (sem baixa)':'')).join(' / ')+' '+safe(l.note||'')+'</p>').join('')||'Sem registros.'}</div></details>`;
  const extra=panel.querySelector('.p3extra'),alert=panel.querySelector('[role=alert]');
  const totalLine=panel.querySelector('.p3reels');
- let sample=false,locked=false,parsedRows=0;
+ let sample=false,locked=false,readReview=false;
  const mats=()=>p3Filaments().filter(m=>!m.hidden).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
  const rows=()=>[...extra.children].map(row=>({id:row.querySelector('select').value,weight:row.querySelector('.p3grams').value.trim()}));
  function paint(){
@@ -4738,10 +4738,7 @@ function p3Panel(d,o,i,fields){
   let sum=0,valid=0,priced=0;
   [...extra.children].forEach((row,k)=>{
    const data=chosen[k],m=mats().find(x=>x.id===data.id),usage=p3Grams(data.weight);
-   const card=row.querySelector('.p3reelcard'),use=row.querySelector('[data-job="use-read-total"]');
-   const read=p3Grams(panel.querySelector('[data-p3-read="weight"]').value);
-   use.hidden=!(m&&chosen.length===1&&parsedRows===1&&usage===null&&read!==null&&!sample);
-   if(!use.hidden)use.textContent='Usar '+read.toLocaleString('pt-BR',{maximumFractionDigits:3})+' g lidos';
+   const card=row.querySelector('.p3reelcard');
    if(!m){card.textContent='Filamento não identificado. Busque e selecione um cadastro do estoque.';return;}
    const g=stockBaseQty(m),info=p3PurchaseInfo(m,g),duplicate=ids.filter(x=>x===m.id).length>1;
    const pct=info.size?Math.max(0,Math.min(100,g/info.size*100)):0;
@@ -4754,7 +4751,7 @@ function p3Panel(d,o,i,fields){
    row.querySelector('.p3cost').textContent=info.rate===null?(info.ambiguous?'Preços diferentes no cadastro':'Custo não cadastrado'):usage===null?'—':brl(usage*info.rate);
   });
   [...extra.children].forEach((row,k)=>{if(!ids.includes(chosen[k].id)||!mats().some(m=>m.id===chosen[k].id))row.querySelector('.p3cost').textContent='—';});
-  totalLine.textContent=valid&&valid===chosen.length&&priced===valid?'Custo previsto só de filamento: '+brl(sum):priced?'Subtotal conhecido de filamento: '+brl(sum)+' · confira as outras linhas.':'Custo de filamento: a conferir.';
+  totalLine.textContent=valid&&valid===chosen.length&&priced===valid?(readReview?'Custo estimado de filamento (peso a conferir): ':'Custo previsto só de filamento: ')+brl(sum):priced?'Subtotal conhecido de filamento: '+brl(sum)+' · confira as outras linhas.':'Custo de filamento: a conferir.';
   const perRoll=chosen.map(r=>p3Grams(r.weight)),known=perRoll.length&&perRoll.every(g=>g!==null);
   const total=known?perRoll.reduce((a,b)=>a+b,0):0;
   const plate=p3Grams(panel.querySelector('[data-p3-read="weight"]').value);
@@ -4762,13 +4759,13 @@ function p3Panel(d,o,i,fields){
   panel.querySelector('[data-p3-total]').textContent=known?dec(total,3)+' g':plate!==null?dec(plate,3)+' g (lido)':'A conferir';
   panel.querySelector('[data-p3-time]').textContent=panel.querySelector('[data-p3-read="time"]').value.trim()||'A conferir';
   panel.querySelector('[data-p3-pieces]').textContent=panel.querySelector('[data-p3-read="pieces"]').value||'Não informadas';
-  const warning=panel.querySelector('[data-p3-mismatch]');warning.hidden=!mismatch;
-  warning.textContent=mismatch?'O print indicou '+dec(plate,3)+' g. Confirme o total digitado só se você conferiu os pesos por rolo.':'';
+  const warning=panel.querySelector('[data-p3-mismatch]');warning.hidden=!mismatch&&!readReview;
+  warning.textContent=mismatch?'O print indicou '+dec(plate,3)+' g. Confirme o total digitado só se você conferiu os pesos por rolo.':readReview?'Total sugerido a partir do print. Confira se usou um único filamento e se os gramas estão corretos antes de finalizar.':'';
   panel.querySelector('[data-job="confirm-total"]').hidden=!mismatch;
  }
  function add({id='',weight='',hint=''}={}){
   const row=document.createElement('div');row.className='p3row p3roll-row';
-  row.innerHTML='<div class="p3pick"><label>Buscar filamento<input class="input p3search" type="search" placeholder="Ex.: preto, PLA ou PETG" autocomplete="off"></label><div class="p3stockhits" aria-label="Filamentos encontrados"></div><select hidden aria-label="Cadastro do filamento vinculado"></select><div class="p3reelcard"></div></div><div class="p3gram-tools"><label>Consumo (g)<input class="input p3grams" aria-label="Consumo em gramas" placeholder="Gramas" inputmode="decimal"></label><button class="button small soft" type="button" data-job="use-read-total" title="Só use se a placa tiver um único filamento." hidden></button></div><div><small>Custo do filamento</small><strong class="p3cost">—</strong></div><button class="button small" type="button" aria-label="Remover filamento">×</button>';
+  row.innerHTML='<div class="p3pick"><label>Buscar filamento<input class="input p3search" type="search" placeholder="Ex.: preto, PLA ou PETG" autocomplete="off"></label><div class="p3stockhits" aria-label="Filamentos encontrados"></div><select hidden aria-label="Cadastro do filamento vinculado"></select><div class="p3reelcard"></div></div><label>Consumo (g)<input class="input p3grams" aria-label="Consumo em gramas" placeholder="Gramas" inputmode="decimal"></label><div><small>Custo do filamento</small><strong class="p3cost">—</strong></div><button class="button small" type="button" aria-label="Remover filamento">×</button>';
   const search=row.querySelector('.p3search'),sel=row.querySelector('select'),results=row.querySelector('.p3stockhits');
   const filter=(keep,show=!!search.value.trim())=>{
    const q=p3Words(search.value),all=mats(),items=all.filter(m=>q.every(w=>p3Words(m.name).some(part=>part.includes(w))||w==='basic'&&!p3Words(m.name).some(part=>['matte','silk','plus','cf','hf','pro','fosco','acetinado'].includes(part)))).sort((a,b)=>(stockBaseQty(a)<=0)-(stockBaseQty(b)<=0)||stockBaseQty(a)-stockBaseQty(b)||a.name.localeCompare(b.name,'pt-BR'));
@@ -4799,13 +4796,6 @@ function p3Panel(d,o,i,fields){
  d.addEventListener('click',e=>{
   const action=e.target.closest('button')?.dataset.job;
   if(action==='add'){add();extra.lastElementChild.querySelector('.p3search').focus();return;}
-  if(action==='use-read-total'){
-   const btn=e.target.closest('[data-job="use-read-total"]'),plate=panel.querySelector('[data-p3-read="weight"]').value;
-   if(btn.hidden||parsedRows!==1||rows().length!==1||p3Grams(plate)===null)return;
-   btn.closest('.p3roll-row').querySelector('.p3grams').value=plate;
-   alert.textContent='Peso copiado para a prévia. Confira se a placa usou só esse filamento.';
-   paint();return;
-  }
   if(action==='confirm-total'){
    const grams=rows().map(r=>p3Grams(r.weight));
    if(grams.length&&grams.every(g=>g!==null))panel.querySelector('[data-p3-read="weight"]').value=String(Math.round(grams.reduce((a,b)=>a+b,0)*1000)/1000);
@@ -4819,7 +4809,7 @@ function p3Panel(d,o,i,fields){
    const plate=p3Grams(fields[2].value),consumption=rows().map(row=>p3Grams(row.weight));
    if(action==='finish'&&plate!==null&&consumption.every(g=>g!==null)&&Math.abs(plate-consumption.reduce((a,b)=>a+b,0))>.01*Math.max(2,consumption.length)+1e-8)throw Error('Os gramas por rolo não batem com o total da placa. Confira os valores ou corrija o total.');
    locked=true;
-   if(p3Commit(o,i,rows(),action,action==='start'?'':fields[3].value.trim(),panel.querySelector('.p3method')?.value||'',panel.querySelector('.p3note')?.value.trim()||'')){
+   if(p3Commit(o,i,rows(),action,action==='start'?'':fields[3].value.trim(),panel.querySelector('.p3method')?.value||'',panel.querySelector('.p3note')?.value.trim()||'',readReview)){
     d.close();if(modalState)closeModal();render();openOSFocus(o.id);
     notify(action==='start'?'Produção iniciada sem baixa.':action==='fail'?'Falha registrada. Serviço em produção.':'Impressão finalizada.');
    }else locked=false;
@@ -4844,7 +4834,7 @@ function p3Panel(d,o,i,fields){
    paint();return true;
   }
   if(['example','clear','paste'].includes(action)){
-   sample=action==='example';parsedRows=recognized.length;extra.replaceChildren();
+   sample=action==='example';readReview=recognized.some(entry=>entry.review===true);extra.replaceChildren();
    for(const entry of recognized){
     const matches=p3StockMatches(mats(),entry.type,entry.color);
     add({id:p3PreferredReel(matches)?.id||'',weight:entry.weight||'',hint:matches.length?entry.color:''});
@@ -4932,7 +4922,7 @@ function p3ReadDetails(text){
   reels.push({type:needsReview?'':type,color:needsReview?'':color,weight:needsReview?'':data[3]});
  }
  if(needsReview)for(const reel of reels)reel.weight='';
- return {parts:data,reels,needsReview};
+ return {parts:data,reels,needsReview,multi:ambiguous||reels.length>1};
 }
 function p3OCRFrame(){
  window.onmessage=async e=>{
@@ -5152,14 +5142,17 @@ function openPrint3D(o=null,i=null){
  fields.push(...['weight','time'].map(k=>d.querySelector('[data-p3-read="'+k+'"]')));
  const pieces=d.querySelector('[data-p3-read="pieces"]'),breakdown=d.querySelector('[data-p3-breakdown]');
  const parse=(action='paste')=>{
-  const raw=area.value,values=readPrint3D(raw),{parts,reels,needsReview}=p3ReadDetails(raw);
+  const raw=area.value,values=readPrint3D(raw),{parts,reels,needsReview,multi}=p3ReadDetails(raw);
+  const usableTotal=p3Grams(parts[3])!==null&&/^\d+[.,]\d{1,3}$/.test(parts[3]);
+  const tentative=needsReview&&!multi&&reels.length===1&&usableTotal;
+  if(tentative){reels[0].weight=parts[3];reels[0].review=true;}
   values[2]=parts[3];fields.forEach((el,k)=>el.value=values[k]);
   const count=raw.match(/^\s*(?:(?:quantidade|total|n[úu]mero)\s+(?:de\s+)?(?:peças|objetos)|(?:piece|object)\s+count)\s*[:=]\s*([1-9]\d{0,4})\s*$/im);
   pieces.value=count?.[1]||'';
   const detail=[parts[0]&&('Peça: '+parts[0]+' g'),parts[1]&&('Suporte: '+parts[1]+' g'),parts[2]&&('Purga: '+parts[2]+' g')].filter(Boolean);
   breakdown.hidden=!detail.length;breakdown.textContent=detail.join(' · ');
   syncPanel(action==='image'?'paste':action,reels);
-  out.textContent=needsReview?'Os pesos lidos não batem. Confira o Bambu Studio antes de preencher o consumo.':'Confira o rolo e os gramas de cada linha. A prévia não desconta material.';
+  out.textContent=tentative?'Preenchi o consumo com o total lido. Confira no Bambu Studio antes de finalizar.':needsReview?'Os pesos lidos não batem. Confira o Bambu Studio antes de preencher o consumo.':'Confira o rolo e os gramas de cada linha. A prévia não desconta material.';
  };
  const images=p3Images(d,area,parse,(color,automatic=false)=>{
   const status=d.querySelector('.p3status');
