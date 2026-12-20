@@ -625,7 +625,7 @@ dialog.p3preview{padding:0;border:0;border-radius:20px;max-height:92dvh;width:mi
 .p3panel{order:3;grid-column:1/-1;grid-row:2;display:grid;gap:12px;border-top:1px solid var(--line);padding-top:14px;min-width:0}.p3panel summary{cursor:pointer;font-weight:600}.p3panel [role=alert]{color:var(--warn)}.p3reels{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.p3reel{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:13px;overflow-wrap:anywhere}.p3reel span{border:2px solid #8797a6;border-radius:50%;width:44px;height:44px;flex:none;display:grid;place-items:center}.p3reel span:after{content:"";width:16px;height:16px;background:var(--bg);border-radius:50%;border:2px solid #8797a6}.p3row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:6px;margin-bottom:8px}.p3row>*{min-width:0;width:100%}@media(max-width:690px){.p3panel{grid-row:3}}
 .p3extra{display:grid;gap:10px}.p3roll-row.p3row{display:grid;grid-template-columns:minmax(0,2fr) minmax(75px,.85fr) minmax(85px,.95fr) auto;align-items:start;gap:8px;border:1px solid var(--line);padding:10px;border-radius:12px}.p3roll-row label,.p3pick,.p3reelcard{display:grid;gap:5px;min-width:0}.p3roll-row .input,.p3roll-row .select{width:100%;min-width:0}.p3reelcard{overflow-wrap:anywhere}.p3reelcard b{display:flex;align-items:center;gap:6px} .p3reelcard b>i{width:15px;height:15px;border:1px solid var(--line);border-radius:3px;flex:none}.p3reelcard progress{width:100%;height:9px;accent-color:var(--accent)}.p3roll-row .p3cost{display:block;overflow-wrap:anywhere;margin-top:7px}.p3panel .p3reels{display:block;font-weight:750}.p3roll-row small,.p3reelcard{font-size:12px}@media(max-width:540px){.p3roll-row.p3row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.p3pick{grid-column:1/-1}.p3roll-row>.button{align-self:end}}
 .p3summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border:1px solid var(--line);padding:12px;border-radius:12px}.p3summary label{display:grid;gap:5px;font-weight:650}.p3summary small{grid-column:1/-1;color:var(--muted)}.p3stockhits{display:grid;gap:5px;max-height:220px;overflow:auto}.p3stockhits:empty,.p3stockhits[hidden]{display:none!important}.p3stockhits button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;white-space:normal}.p3stockhits small{white-space:nowrap}.p3summary .input{width:100%;min-width:0}@media(max-width:540px){.p3summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.os-v23-accessory[hidden],.os-v23-plan-note[hidden]{display:none!important}.os-v23-plan-note{color:var(--muted);font-size:12px}.os-v23-accessory{margin:0}.p3basis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:520px}.p3basis label{display:grid;gap:5px;font-weight:650}.p3basis input{width:100%;min-width:0}.p3summary>div{display:grid;gap:4px}.p3summary>div small{font-size:12px}.p3reelcard .v7-meter,.p3stockhits .v7-meter{max-width:none;min-width:0}.p3stockhits .v7-meter{font-size:10px}.p3stockhits .v7-bar{min-width:35px}.p3stockhits .p3stockbalance{display:grid;gap:4px;min-width:80px}.p3summary [data-job="confirm-total"]{grid-column:1/-1;justify-self:start}.p3summary [hidden]{display:none!important}
+.os-v23-accessory[hidden],.os-v23-plan-note[hidden]{display:none!important}.os-v23-plan-note{color:var(--muted);font-size:12px}.os-v23-accessory{margin:0}.p3basis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:520px}.p3basis label{display:grid;gap:5px;font-weight:650}.p3basis input{width:100%;min-width:0}.p3summary>div{display:grid;gap:4px}.p3summary>div small{font-size:12px}.p3reelcard .v7-meter,.p3stockhits .v7-meter{max-width:none;min-width:0}.p3stockhits .v7-meter{font-size:10px}.p3stockhits .v7-bar{min-width:35px}.p3stockhits .p3stockbalance{display:grid;gap:4px;min-width:80px}.p3summary [data-job="confirm-total"]{grid-column:1/-1;justify-self:start}.p3summary [hidden]{display:none!important}.p3mesaboard{display:grid;gap:9px;border:1px solid var(--line);border-radius:12px;padding:12px}.p3mesaboard [hidden]{display:none!important}.p3mesalist{display:flex;gap:7px;flex-wrap:wrap}.p3mesalist button{white-space:normal}.p3mesaboard [data-mesa-msg]{font-weight:650;min-height:1em}
 </style>
 
 <style>
@@ -3179,7 +3179,8 @@ function newOS(id,addItem=false){
  ${field('Tipo de serviço *',`<div class="v20-service-combo"><input class="input v6-i-service" autocomplete="off" spellcheck="true" required placeholder="Digite para localizar ou corrigir..." value="${safe(i.service||'')}"><div class="v20-service-suggest" hidden></div><button type="button" class="button soft small p3open" ${isPrint3D(i.service)?'':'hidden'}>Prévia da Bambu A1</button></div>`,true)}
  <label class="toggle os-v23-accessory" ${isPrint3D(i.service)?'':'hidden'}><input type="checkbox" class="v6-i-accessory" ${i.has3DAccessory===true?'checked':''}> Acessório</label>
  <input type="hidden" class="v6-p3-plan" value="${safe(JSON.stringify(p3NormalizePlan(i.p3Plan)))}">
- <small class="os-v23-plan-note" ${isPrint3D(i.service)&&p3NormalizePlan(i.p3Plan)?'':'hidden'}>${safe(p3PlanLabel(i.p3Plan))}</small>
+ <input type="hidden" class="v6-p3-plates" value="${safe(JSON.stringify(p3Mesas(i.p3Plates)))}">
+ <small class="os-v23-plan-note" ${isPrint3D(i.service)&&(i.p3Plates?.length||p3NormalizePlan(i.p3Plan))?'':'hidden'}>${safe(i.p3Plates?.length?i.p3Plates.length+' mesa(s) planejada(s) · sem baixa de estoque':p3PlanLabel(i.p3Plan))}</small>
  <div class="os-v23-field-pair os-v23-description-pair">
  ${field('Descrição (opcional)',`<input class="input v6-i-desc" maxlength="150" value="${safe(i.description||'')}" placeholder="Ex.: banner promocional">`)}
  ${field('Quantidade',`<input type="number" class="input v6-i-qty" min="0.001" step="any" value="${safe(i.quantity||1)}" required>`)}
@@ -3275,7 +3276,7 @@ function newOS(id,addItem=false){
    const mainDefault=sameService?{type:prior.mainMaterialType||'',materialId:prior.materialId||''}:v25ServiceMaterialConfig(service);
    return {...prior,id:prior.id||rand(),service,description:v('.v6-i-desc').trim()||service,quantity:qty,
     unitPrice,total,priceBasis:basis,
-    ...(isPrint3D(service)?{has3DAccessory:el.querySelector('.v6-i-accessory')?.checked===true,p3Plan:p3ParsePlan(v('.v6-p3-plan'))}:prior.has3DAccessory===true||prior.p3Plan?{has3DAccessory:false,p3Plan:null}:{}),
+    ...(isPrint3D(service)?{has3DAccessory:el.querySelector('.v6-i-accessory')?.checked===true,p3Plan:p3ParsePlan(v('.v6-p3-plan')),p3Plates:p3ParseMesas(v('.v6-p3-plates'))}:prior.has3DAccessory===true||prior.p3Plan||prior.p3Plates?.length?{has3DAccessory:false,p3Plan:null,p3Plates:[]}:{}),
     status:v('.v6-i-status'),widthCm:v('.v6-i-width')===''?null:Number(v('.v6-i-width')),
     heightCm:v('.v6-i-height')===''?null:Number(v('.v6-i-height')),needsFinish:requiresFinish,materialOrigin:v('.v6-i-origin'),
     mainMaterialType:mainDefault.type,materialId:mainDefault.materialId};
@@ -4667,7 +4668,7 @@ function p3Filaments(){
  return db.materials.filter(m=>!m.archived&&m.trackStock!==false&&['g','grama','gramas'].includes(normalizedSearch(stockBaseUnit(m)))&&(m.category==='Filamentos 3D'||/\b(filamento|pla|petg|abs|tpu|asa|pva|pa|pc)\b/i.test(m.name)));
 }
 function p3Completed(o,i){
- return db.productionLogs.some(l=>l.stageId==='bambu-ok'&&l.orderId===o.id&&l.itemId===i.id);
+ return db.productionLogs.some(l=>l.stageId==='bambu-ok'&&!l.plateId&&l.orderId===o.id&&l.itemId===i.id);
 }
 function p3CanPrint(o,i){
  return !!(o&&i&&isPrint3D(i.service)&&['Arte','A produzir','Em produção'].includes(o.status)&&['Arte','A produzir','Em produção'].includes(i.status)&&!p3Completed(o,i));
@@ -4686,16 +4687,23 @@ function p3Validate(rows){
  if(!lines.length)throw Error('Informe o material consumido.');
  return lines;
 }
-function p3Commit(o,i,rows,kind,time,method,note,readReview=false){
- if(!window.studioCloudPilot?.isReady?.())throw Error('Aguarde a sincronização antes de registrar.');
- if(!p3CanPrint(o,i)||!db.orders.includes(o))throw Error('Confira a etapa da OS antes de registrar.');
+function p3Commit(o,i,rows,kind,time,method,note,readReview=false,plateId='',good=0){
+ if(!window.studioCloudPilot?.isReady?.()||plateId&&!window.studioCloudPilot?.isSynced?.())throw Error('Aguarde a sincronização antes de registrar.');
+ if(!p3CanPrint(o,i)||!db.orders.includes(o)||!orderItems(o).some(x=>x.id===i.id))throw Error('Confira a etapa da OS antes de registrar.');
  const failed=kind==='fail',start=kind==='start',before=o.status;
+ const plates=Array.isArray(i.p3Plates)?i.p3Plates:[],jobId=plateId?'mesa-'+o.id+'-'+i.id+'-'+plateId:'';
+ const plate=plateId?plates.find(p=>p.id===plateId):null;
+ if(plateId&&(!plate||plate.state!==(start?'pending':'printing')||db.productionLogs.some(l=>l.id===jobId)))throw Error('Esta mesa não está disponível para essa ação.');
+ if(!plateId&&plates.length)throw Error('Selecione a mesa para registrar.');
  if(!start&&i.status!=='Em produção')throw Error('Inicie a produção primeiro.');
- const lines=start?[]:p3Validate(rows);
- const label=failed?'Falha 3D':start?'Impressão 3D iniciada':'Impressão 3D concluída';
+ if(plate&&(!Number.isSafeInteger(good)||good<0||good>99999||(!start&&!failed&&good===0)))throw Error('Informe a quantidade de peças boas desta mesa.');
+ if(plate&&rows.length>24)throw Error('Esta mesa aceita até 24 linhas de filamento.');
+ const noLoss=!!(plate&&failed&&rows.length&&rows.every(r=>/^0+(?:[.,]0{1,3})?$/.test(String(r.weight))));
+ const lines=start||noLoss?[]:p3Validate(rows);
+ const label=plate?(failed?'Falha na mesa':start?'Mesa iniciada':'Mesa terminada')+' · '+plate.name:(failed?'Falha 3D':start?'Impressão 3D iniciada':'Impressão 3D concluída');
  const detail=lines.map(l=>l.materialName+' · '+dec(l.qty,3)+' g').join('\n');
  const debit=v18StockEnabled();
- if(!start&&!window.confirm(label+' · OS #'+o.number+'\n'+detail+'\n'+(readReview?'A leitura teve divergência. Confirme estes gramas no Bambu Studio.\n':'')+(debit?'Descontar do estoque agora?':'Baixas pausadas. Registrar pendência sem desconto?')))return false;
+ if(!start&&!window.confirm(label+' · OS #'+o.number+'\n'+(plate?'Peças boas: '+good+'\n':'')+(noLoss?'Sem consumo de filamento':detail)+'\n'+(readReview?'A leitura teve divergência. Confirme estes gramas no Bambu Studio.\n':'')+(debit?'Descontar do estoque agora?':'Baixas pausadas. Registrar pendência sem desconto?')))return false;
  if(!o.items?.length)o.items=[i];
  if(!start){
   if(debit)for(const line of lines){
@@ -4705,11 +4713,20 @@ function p3Commit(o,i,rows,kind,time,method,note,readReview=false){
     m.qty=Math.max(0,num(m.qty)-count);m.consumedBase=Math.max(0,Math.round((used-count*size)*1000)/1000);m.packageOpen=m.consumedBase>0;
     db.movements.push({id:rand(),materialId:m.id,kind:'out',qty:line.qty,unit:'g',date:today(),reason});
    }else addMovement(m,'out',line.qty,reason);
-  }else v18FlagStock(o,i.id,label,lines);
-  db.productionLogs.push({id:rand(),orderId:o.id,itemId:i.id,orderNumber:o.number,client:o.client||'',stageId:failed?'bambu-fail':'bambu-ok',stageName:label,at:new Date().toISOString(),duration:time,method,note,lines});
+  }else if(lines.length)v18FlagStock(o,i.id,label,lines);
+  db.productionLogs.push({id:jobId||rand(),orderId:o.id,itemId:i.id,orderNumber:o.number,client:o.client||'',...(plate?{plateId,goodPieces:good}:{}),stageId:failed?'bambu-fail':'bambu-ok',stageName:label,at:new Date().toISOString(),duration:time,method,note,lines});
  }
- i.status=start||failed?'Em produção':v20NeedsFinish(i)?'Aguardando acabamento':'Pronto';
- if(!start&&!failed){i.materialApplied=true;if(!multiOrder(o))o.materialApplied=true;}
+ if(plate){
+  if(start){plate.state='printing';plate.startedAt=new Date().toISOString();}
+  else{plate.state=failed?'failed':'done';plate.finishedAt=new Date().toISOString();plate.good=good;plate.actualTime=time;}
+  const printed=plates.reduce((sum,m)=>sum+num(m.good),0);
+  const allReady=!start&&printed>=num(i.quantity)&&plates.every(m=>['done','failed'].includes(m.state));
+  i.status=allReady?(v20NeedsFinish(i)?'Aguardando acabamento':'Pronto'):'Em produção';
+  if(allReady){i.materialApplied=true;if(!multiOrder(o))o.materialApplied=true;}
+ }else{
+  i.status=start||failed?'Em produção':v20NeedsFinish(i)?'Aguardando acabamento':'Pronto';
+  if(!start&&!failed){i.materialApplied=true;if(!multiOrder(o))o.materialApplied=true;}
+ }
  o.status=v21GuidedOrderStatus(o);if(before!==o.status)o.statusChangedAt=today();
  v18AddHistory(o,label,[detail,time,method,note].filter(Boolean).join(' · '),'estoque');
  persist();return true;
@@ -4736,21 +4753,45 @@ function p3PlanLabel(plan){
  const total=grams.length&&grams.every(g=>g!==null)?grams.reduce((a,b)=>a+b,0):p3Grams(p.weight);
  return ['Prévia 3D guardada',total!==null?dec(total,3)+' g':'',p.time,p.pieces?p.pieces+' peça(s)':'',p.rows.some(r=>!r.id)?'Rolo a conferir':''].filter(Boolean).join(' · ');
 }
-function p3Panel(d,o,i,fields){
+function p3Mesas(raw){
+ const list=Array.isArray(raw)?raw:[];
+ const out=[],seen=new Set();
+ for(const p of list.slice(0,80)){
+  if(!p||typeof p.id!=='string'||!p.id||p.id.length>100||seen.has(p.id))continue;
+  seen.add(p.id);
+  out.push({id:p.id,name:String(p.name||'Mesa '+(out.length+1)).slice(0,65),state:['pending','printing','done','failed'].includes(p.state)?p.state:'pending',plan:p3NormalizePlan(p.plan),good:Number.isSafeInteger(p.good)&&p.good>=0&&p.good<=99999?p.good:0,startedAt:String(p.startedAt||''),finishedAt:String(p.finishedAt||''),actualTime:String(p.actualTime||'').slice(0,70)});
+ }
+ return out;
+}
+function p3ParseMesas(raw){try{return p3Mesas(JSON.parse(raw||'[]'));}catch{return [];}}
+function p3MesaNew(name,plan=null){return {id:'p3m-'+rand(),name,state:'pending',plan:p3NormalizePlan(plan),good:0,startedAt:'',finishedAt:'',actualTime:''};}
+function p3MesaDuration(raw){
+ const t=String(raw||'').trim(),parts=t.match(/^(\d+):(\d\d)(?::(\d\d))?$/);
+ if(parts)return Number(parts[1])*3600+Number(parts[2])*60+Number(parts[3]||0);
+ const groups=[...t.matchAll(/(\d+)\s*(h|m(?:in)?|s)(?![a-z])/gi)];
+ return groups.length?groups.reduce((sum,m)=>sum+Number(m[1])*(m[2].toLowerCase()==='h'?3600:m[2].toLowerCase().startsWith('m')?60:1),0):null;
+}
+function p3MesaTime(sec){return [Math.floor(sec/3600)&&Math.floor(sec/3600)+'h',Math.floor(sec%3600/60)&&Math.floor(sec%3600/60)+'min',sec%60&&(sec%60)+'s'].filter(Boolean).join(' ')||'0min';}
+function p3MesaStore(o,i,list){
+ if(!p3CanPrint(o,i)||!db.orders.includes(o)||!window.studioCloudPilot?.isSynced?.())throw Error('Aguarde a sincronização e confira a etapa da OS.');
+ if(!o.items?.length)o.items=[i];
+ i.p3Plates=p3Mesas(list);persist();
+}
+function p3Panel(d,o,i,fields,mesaMode=false){
  const machine=d.querySelector('.p3machine'),panel=document.createElement('section');
  panel.className='p3panel';
  machine.after(panel);
  const editable=p3CanPrint(o,i),running=editable&&i.status==='Em produção';
  const logs=db.productionLogs.filter(l=>['bambu-ok','bambu-fail'].includes(l.stageId)&&(!o||l.orderId===o.id&&l.itemId===i.id)).slice().reverse();
  const waste=logs.filter(l=>l.stageId==='bambu-fail').reduce((sum,l)=>sum+l.lines.reduce((n,x)=>n+num(x.qty),0),0);
- const buttons=running?'<button type="button" class="button soft" data-job="fail">Registrar falha</button><button type="button" class="button primary" data-job="finish">Finalizar impressão</button>':editable?'<button type="button" class="button primary" data-job="start">Iniciar produção</button>':'';
+ const buttons=mesaMode?'':running?'<button type="button" class="button soft" data-job="fail">Registrar falha</button><button type="button" class="button primary" data-job="finish">Finalizar impressão</button>':editable?'<button type="button" class="button primary" data-job="start">Iniciar produção</button>':'';
  panel.innerHTML=`<div class="p3tools"><strong>${o?'OS #'+safe(o.number)+' · '+safe(o.client):'Prévia de consumo'}</strong><button type="button" class="button small soft" data-job="add">＋ Adicionar filamento</button></div>
  <div class="p3basis"><label>Tempo<input class="input" data-p3-read="time" placeholder="A conferir"></label><label>Quantidade de peças<input class="input" data-p3-read="pieces" type="number" min="1" step="1" placeholder="Não informada"></label></div>
  <input type="hidden" data-p3-read="weight">
  <div class="p3extra"></div><div class="p3reels"></div>
  <div class="p3summary" aria-label="Resumo do consumo"><div><small>Consumo da placa</small><strong data-p3-total></strong></div><div><small>Tempo</small><strong data-p3-time></strong></div><div><small>Peças</small><strong data-p3-pieces></strong></div><small data-p3-breakdown hidden></small><small data-p3-mismatch hidden></small><button class="button small soft" type="button" data-job="confirm-total" hidden>Confirmar a soma digitada</button></div>
  <p class="hintline">${running?'Use o peso total por cor, incluindo suportes e purga. Se falhou, informe somente o que foi perdido.':editable?'Iniciar não desconta filamento. Informe o consumo no fim.':o?'Consulte o histórico abaixo.':'Para registrar consumo, abra a Bambu A1 pela ficha da OS salva.'}</p>
- ${running?'<div class="p3fields"><label>Peso<select class="select p3method"><option>Estimado</option><option>Pesado na balança</option></select></label><label>Observação ou motivo<input class="input p3note" maxlength="180"></label></div>':''}
+ ${!mesaMode&&running?'<div class="p3fields"><label>Peso<select class="select p3method"><option>Estimado</option><option>Pesado na balança</option></select></label><label>Observação ou motivo<input class="input p3note" maxlength="180"></label></div>':''}
  <div class="p3tools">${buttons}</div><strong role="alert"></strong>
  <details><summary>Histórico de impressão ${o?'deste serviço':'3D'} · ${logs.length} registros · ${dec(waste,2)} g em falhas</summary>
  <div style="max-height:240px;overflow:auto">${logs.map(l=>'<p><b>'+safe(l.stageName)+' · '+safe(l.orderNumber)+' · '+safe(l.client)+'</b><br>'+safe(new Date(l.at).toLocaleString('pt-BR'))+' · '+safe(l.duration||'Tempo não informado')+' · '+safe(l.method)+'<br>'+l.lines.map(x=>safe(x.materialName)+' '+dec(x.qty,3)+' g'+(x.withoutStockDebit?' (sem baixa)':'')).join(' / ')+' '+safe(l.note||'')+'</p>').join('')||'Sem registros.'}</div></details>`;
@@ -4830,6 +4871,7 @@ function p3Panel(d,o,i,fields){
   }
   if(!action||locked)return;
   try{
+   if(mesaMode)return;
    if(sample&&action!=='start')throw Error('Limpe o exemplo e informe os dados reais.');
    if(action==='fail'&&!panel.querySelector('.p3note').value.trim())throw Error('Descreva a falha e confira o peso perdido por cor.');
    if(action!=='start'&&!rows().length)throw Error('Adicione um filamento do estoque.');
@@ -5254,6 +5296,10 @@ function p3Images(d,area,parse,onSwatch){
 function openPrint3D(o=null,i=null,draftTarget=null){
  const d=document.createElement('dialog');
  d.className='p3preview';
+ const draftPlates=draftTarget?.closest('.v6-edit-item')?.querySelector('.v6-p3-plates')||null;
+ const mesaMode=!!(draftPlates||o&&i&&!p3Completed(o,i));
+ let mesas=draftPlates?p3ParseMesas(draftPlates.value):p3Mesas(i?.p3Plates);
+ let active='',mesaDirty=false;
  d.innerHTML=`<div class="p3head"><strong>Impressão 3D</strong><button type="button" class="button small" data-p3="close">Fechar ×</button></div>
  <div class="p3grid"><section class="p3machine"><small>IMPRESSORA</small><h2>Bambu Lab A1</h2>
  <svg viewBox="0 0 400 340" role="img" aria-label="Esquema da Bambu Lab A1 com bobina e mesa de impressão">
@@ -5294,7 +5340,7 @@ function openPrint3D(o=null,i=null,draftTarget=null){
  <output aria-live="polite">Confira os dados reconhecidos e ajuste os campos. A consulta não desconta material.</output></section></div>`;
  const area=d.querySelector('textarea'),out=d.querySelector('output');
  const fields=['type','color'].map(k=>d.querySelector('[data-p3-read="'+k+'"]'));
- const syncPanel=p3Panel(d,o,i,fields);
+ const syncPanel=p3Panel(d,o,i,fields,mesaMode);
  fields.push(...['weight','time'].map(k=>d.querySelector('[data-p3-read="'+k+'"]')));
  const pieces=d.querySelector('[data-p3-read="pieces"]'),breakdown=d.querySelector('[data-p3-breakdown]');
  const parse=(action='paste',table={})=>{
@@ -5327,15 +5373,107 @@ function openPrint3D(o=null,i=null,draftTarget=null){
  });
  area.oninput=()=>parse('paste');
  const existingPlan=draftTarget?p3ParsePlan(draftTarget.value):p3NormalizePlan(i?.p3Plan);
- if(existingPlan){
-  fields[2].value=existingPlan.weight;fields[3].value=existingPlan.time;pieces.value=existingPlan.pieces;
-  breakdown.textContent=existingPlan.breakdown;breakdown.hidden=!existingPlan.breakdown;
-  syncPanel('restore',existingPlan);
-  out.textContent='Prévia recuperada. Confira o rolo e os gramas antes de finalizar.';
+ const actualInput=()=>board?.querySelector('[data-mesa-good]');
+ function putPlan(plan){
+  const p=p3NormalizePlan(plan);
+  fields[0].value='';fields[1].value='';fields[2].value=p?.weight||'';fields[3].value=p?.time||'';pieces.value=p?.pieces||'';
+  breakdown.textContent=p?.breakdown||'';breakdown.hidden=!p?.breakdown;
+  syncPanel('restore',p||{rows:[],review:false});
+ }
+ function snapshot(){
+  return p3NormalizePlan({...syncPanel('snapshot'),weight:fields[2].value,time:fields[3].value,pieces:pieces.value,breakdown:breakdown.textContent});
+ }
+ const board=mesaMode?document.createElement('section'):null;
+ const selected=()=>mesas.find(p=>p.id===active)||null;
+ if(board){
+  board.className='p3mesaboard';
+  d.querySelector('.p3panel').prepend(board);
+  board.innerHTML='<div class="p3tools"><strong>Mesas da impressão</strong><button class="button small soft" type="button" data-mesa="add">＋ Adicionar mesa</button><button class="button small soft" type="button" data-mesa="copy">Duplicar mesa</button></div><p class="hintline" data-mesa-summary></p><div class="p3mesalist" data-mesa-list></div><div class="p3tools" data-mesa-actions><button class="button small soft" type="button" data-mesa="save">Salvar mesa</button><button class="button small primary" type="button" data-mesa="start">Iniciar mesa</button><button class="button small primary" type="button" data-mesa="finish">✓ Terminar mesa</button><button class="button small soft" type="button" data-mesa="fail">Registrar falha da mesa</button></div><div class="p3basis" data-mesa-actual hidden><label>Peças boas nesta mesa<input class="input" type="number" min="0" step="1" data-mesa-good placeholder="Confirme a quantidade"></label><label>Peso usado<select class="select" data-mesa-method><option>Estimado</option><option>Pesado na balança</option></select></label><label>Observação ou motivo da falha<input class="input" data-mesa-note maxlength="180"></label></div><small aria-live="polite" data-mesa-msg></small>';
+  if(!mesas.length)mesas=[p3MesaNew('Mesa 1',existingPlan)];
+  active=(mesas.find(m=>m.state==='printing')||mesas.find(m=>m.state==='pending')||mesas[0]).id;
+ } 
+ function boardMessage(msg){if(board)board.querySelector('[data-mesa-msg]').textContent=msg;}
+ function paintBoard(){
+  if(!board)return;
+  const current=selected(),editing=!!(draftPlates||o&&p3CanPrint(o,i)),ended=!!current&&['done','failed'].includes(current.state),list=board.querySelector('[data-mesa-list]');
+  const done=mesas.filter(p=>p.state==='done').length,failed=mesas.filter(p=>p.state==='failed').length;
+  const times=mesas.map(p=>p3MesaDuration(p.plan?.time)),timed=times.filter(t=>t!==null),good=mesas.reduce((sum,p)=>sum+p.good,0);
+  const goal=i?.quantity||draftTarget?.closest('.v6-edit-item')?.querySelector('.v6-i-qty')?.value||'';
+  board.querySelector('[data-mesa-summary]').textContent=[mesas.length+' mesa(s)',done+' terminada(s)',failed?failed+' falha(s)':'',goal?good+' de '+goal+' peças boas':good+' peças boas',timed.length?p3MesaTime(timed.reduce((a,b)=>a+b,0))+' previstos'+(timed.length!==times.length?' (parcial)':''):''].filter(Boolean).join(' · ');
+  list.replaceChildren(...mesas.map(p=>{
+   const button=document.createElement('button');button.type='button';button.className='button small '+(p.id===active?'primary':'soft');button.dataset.mesaPick=p.id;
+   button.setAttribute('aria-pressed',String(p.id===active));
+   const label={pending:'Pendente',printing:'Em produção',done:'✓ Terminada',failed:'Falhou'}[p.state];
+   button.textContent=[p.name,label,p.plan?.time,p.good?p.good+' boas':''].filter(Boolean).join(' · ');return button;
+  }));
+  board.querySelector('[data-mesa="add"]').hidden=!editing;
+  board.querySelector('[data-mesa="copy"]').hidden=!editing||!current;
+  board.querySelector('[data-mesa="save"]').hidden=!o||!editing||ended;
+  board.querySelector('[data-mesa="start"]').hidden=!o||!editing||current?.state!=='pending';
+  for(const a of ['finish','fail'])board.querySelector('[data-mesa="'+a+'"]').hidden=!o||!editing||current?.state!=='printing';
+  board.querySelector('[data-mesa-actual]').hidden=!o||!editing||current?.state!=='printing';
+  if(ended)boardMessage('Mesa encerrada. Você pode consultar os dados, mas não registrar a mesma baixa outra vez.');
+ }
+ function keepActive(){
+  const m=selected();
+  if(!m||!['pending','printing'].includes(m.state))return;
+  const plan=snapshot();
+  if(plan)m.plan=plan;
+ }
+ function choosePlate(id,{keep=true}={}){
+  if(keep)keepActive();
+  active=id;const cur=selected();images.reset();area.value='';putPlan(cur?.plan);
+  if(actualInput())actualInput().value='';
+  if(board)board.querySelector('[data-mesa-note]').value='';
+  boardMessage('');paintBoard();
+ }
+ if(board){
+  putPlan(selected()?.plan);paintBoard();
+  board.addEventListener('click',e=>{
+   const button=e.target.closest('button');if(!button)return;
+   const action=button.dataset.mesa;
+   try{
+    if(button.dataset.mesaPick){if(button.dataset.mesaPick!==active)choosePlate(button.dataset.mesaPick);return;}
+    if(action==='add'||action==='copy'){
+     if(mesas.length>=80)throw Error('Limite de 80 mesas neste serviço.');
+     keepActive();const plate=p3MesaNew('Mesa '+(mesas.length+1),action==='copy'?selected()?.plan:null);
+     mesas.push(plate);choosePlate(plate.id,{keep:false});boardMessage('Mesa pendente. Salve para manter no serviço. Nenhuma baixa foi feita.');return;
+    }
+    if(!o||!action)return;
+    if(!window.studioCloudPilot?.isSynced?.())throw Error('Aguarde a sincronização antes de registrar outra mesa.');
+    const current=selected();if(!current)throw Error('Selecione uma mesa.');
+    const live=(i.p3Plates||[]).find(p=>p.id===current.id);
+    if(action==='save'){
+     if(current.state==='done'||current.state==='failed')throw Error('A mesa já está encerrada.');
+     keepActive();p3MesaStore(o,i,mesas);mesas=p3Mesas(i.p3Plates);mesaDirty=true;paintBoard();
+     boardMessage('Enviando o planejamento para a OS. Salvar a mesa não desconta filamento.');return;
+    }
+    if(!live||(mesas.some(m=>!(i.p3Plates||[]).some(p=>p.id===m.id))))throw Error('Clique em Salvar mesa para guardar as mesas novas primeiro.');
+    if(action==='start'){
+     if(live.state!=='pending')throw Error('A mesa já foi iniciada ou encerrada.');
+     if(p3Commit(o,i,[],'start','','','',false,current.id,0)){
+      mesas=p3Mesas(i.p3Plates);mesaDirty=true;paintBoard();boardMessage('Início registrado para sincronizar. Nada foi descontado do estoque.');
+     }
+     return;
+    }
+    if(!['finish','fail'].includes(action))return;
+    const snap=syncPanel('snapshot'),text=actualInput().value.trim(),note=board.querySelector('[data-mesa-note]').value.trim(),method=board.querySelector('[data-mesa-method]').value;
+    if(!/^\d{1,5}$/.test(text))throw Error('Informe quantas peças boas saíram desta mesa (0 se nenhuma).');
+    if(action==='fail'&&!note)throw Error('Informe o motivo da falha e ajuste os gramas para o consumo real.');
+    const actual=snap.rows.map(r=>({id:r.id,weight:String(r.weight).trim()})).filter(r=>r.id||r.weight);
+    if(action==='fail'&&!actual.length)throw Error('Informe os gramas gastos, ou digite 0 se não houve consumo.');
+    if(p3Commit(o,i,actual,action,fields[3].value.trim(),method,note,snap.review,current.id,Number(text))){
+     mesas=p3Mesas(i.p3Plates);mesaDirty=true;paintBoard();
+     boardMessage('Registro enviado para sincronizar. Confira a confirmação da nuvem antes de repetir.');
+    }
+   }catch(err){boardMessage(err.message);}
+  });
+ }else if(existingPlan){
+  putPlan(existingPlan);out.textContent='Prévia recuperada. Confira o rolo e os gramas antes de finalizar.';
  }
  [fields[2],fields[3],pieces].forEach(el=>el.oninput=()=>{out.textContent='Alterações apenas na prévia.';});
  d.onkeydown=e=>{e.stopPropagation();};
- d.onclose=()=>d.remove();
+ d.onclose=()=>{d.remove();if(mesaDirty&&o){if(modalState)closeModal();render();openOSFocus(o.id);}};
  d.onclick=async e=>{
   e.stopPropagation();
   const action=e.target.closest('button')?.dataset.p3;
@@ -5347,10 +5485,13 @@ function openPrint3D(o=null,i=null,draftTarget=null){
    const item=draftTarget?.closest('.v6-edit-item'),field=item?.querySelector('.v6-i-service');
    if(!item||!draftTarget.isConnected||!isPrint3D(field?.value)){out.textContent='Volte à OS e selecione Impressão 3D antes de guardar.';return;}
    try{
-    const plan=p3NormalizePlan({...syncPanel('snapshot'),time:fields[3].value,pieces:pieces.value,weight:fields[2].value,breakdown:breakdown.textContent});
-    if(!plan){out.textContent='Cole um print ou informe o consumo antes de guardar.';return;}
-    draftTarget.value=JSON.stringify(plan);
-    const label=item.querySelector('.os-v23-plan-note');if(label){label.textContent=p3PlanLabel(plan);label.hidden=false;}
+    if(board)keepActive();
+    const plan=board?selected()?.plan:snapshot();
+    if(!plan&&!mesas.some(p=>p.plan)){out.textContent='Cole um print ou informe o consumo antes de guardar.';return;}
+    if(draftPlates)draftPlates.value=JSON.stringify(p3Mesas(mesas));
+    draftTarget.value=JSON.stringify(mesas[0]?.plan||plan||null);
+    const label=item.querySelector('.os-v23-plan-note');
+    if(label){label.textContent=board?mesas.length+' mesa(s) planejada(s) · sem baixa de estoque':p3PlanLabel(plan);label.hidden=false;}
     draftTarget.dispatchEvent(new Event('change',{bubbles:true}));
     d.close();notify('Prévia guardada no serviço. Salve a OS na tela principal.');
    }catch(err){out.textContent=err.message;}
