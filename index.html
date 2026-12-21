@@ -2060,7 +2060,7 @@ function advanceOrder(id){
   const i=v13Item(o);if(!i)return;
   if(o.status==='Arte'){v13Art(o);return;}
   if(o.status==='A produzir'){v13Open(o.id,i.id,'print');return;}
-  if(o.status==='Em produção'){const x=orderItems(o).find(it=>v13IsMimaki(it.service)&&it.status!=='Pronto')||i;const f=v13Flow(x);v13Open(o.id,x.id,f.printConfirmed&&v20NeedsFinish(x)&&!f.finishConfirmed?'finish':'print');return;}
+  if(o.status==='Em produção'){const x=i;const f=v13Flow(x);v13Open(o.id,x.id,f.printConfirmed&&v20NeedsFinish(x)&&!f.finishConfirmed?'finish':'print');return;}
   if(o.status==='Aguardando acabamento'){
    if(!v13Flow(i).printConfirmed){notify('Primeiro confirme o consumo da impressão.');v13Open(o.id,i.id,'print');return;}
    v13Open(o.id,i.id,'finish');return;
@@ -5850,21 +5850,53 @@ const v13IsMimaki=service=>/(banner|faixa|lona|vinil|adesiv|perfurad|plotter|mim
 let v13Context=null, v13ManualPrint=false, v13FinishDraft=[];
 function v13Item(order){
  if(!Array.isArray(order.items)||!order.items.length)order.items=structuredClone(orderItems(order));
- return order.items.find(i=>v13IsMimaki(i.service)&&i.status!=='Pronto')||order.items.find(i=>v13IsMimaki(i.service))||null;
+ return order.items.find(i=>v13IsMimaki(i.service)&&['A produzir','Em produção'].includes(i.status)&&!i.flowV13?.printConfirmed)||order.items.find(i=>v13IsMimaki(i.service)&&i.status!=='Pronto')||order.items.find(i=>v13IsMimaki(i.service))||null;
 }
 function v13ReadyFor(o){return orderItems(o).some(i=>v13IsMimaki(i.service)&&i.status!=='Pronto'&&!i.flowV13?.finishConfirmed);}
 function v13Flow(item){if(!item.flowV13)item.flowV13={artApproved:false,print:null,printConfirmed:false,finishRows:[],finishConfirmed:false};return item.flowV13;}
 function v13LegacyGuard(o,i){const old=runFor(o.id,i.id);if(old&&old.completedStepIds?.length){notify('Esta OS tem baixas feitas no fluxo antigo. Confira o histórico antes de usar outro fluxo, para evitar duplicidade.');return false;}return true;}
-function v13Art(o){let item=v13Item(o);if(!item){notify('Nenhum serviço de Mimaki selecionado nesta OS.');return;}const f=v13Flow(item);
- const body=`<div class="v13-banner"><strong>🎨 Conferência da arte · ${safe(item.service)}</strong><p>Informe ou confira apenas o necessário. Os demais dados continuam na OS.</p></div><div class="formgrid">${field('Largura da arte (cm)',inp('v13ArtW',item.widthCm??'','number','min="0.1" step="0.1"'))}${field('Altura da arte (cm)',inp('v13ArtH',item.heightCm??'','number','min="0.1" step="0.1"'))}${field('Quantidade',inp('v13ArtQ',item.quantity||1,'number','min="1" step="1"'))}</div><label class="toggle" style="margin-top:16px"><input id="v13ArtApproved" type="checkbox" ${f.artApproved?'checked':''}> <b>A arte está resolvida / aprovada e pronta para produção</b></label><p class="hintline">Se a arte não estiver pronta, salve as medidas na própria OS e mantenha a etapa Arte.</p>`;
+function v13PendingArt(i){
+ return v13IsMimaki(i.service)&&i.status==='Arte'&&!i.flowV13?.printConfirmed;
+}
+function v13Art(o,ids=null,openPrint=false){
+ if(!o.items?.length)o.items=structuredClone(orderItems(o));
+ const queue=ids??o.items.filter(v13PendingArt).map(i=>i.id);
+ const item=queue.map(id=>o.items.find(i=>i.id===id)).find(i=>i&&v13PendingArt(i));
+ if(!item){notify('Nenhuma arte da Mimaki pendente nesta OS. Confira as etapas na ficha.');return;}
+ const oid=o.id,iid=item.id,remaining=queue.slice(queue.indexOf(iid)+1),f=item.flowV13||{};
+ const body=`<div class="v13-banner"><strong>🎨 Serviço ${o.items.indexOf(item)+1} de ${o.items.length} · ${safe(item.service)}</strong><p>${safe(item.description||"")}</p><p>Informe ou confira apenas o necessário. Os demais dados continuam na OS.</p></div><div class="formgrid">${field('Largura da arte (cm)',inp('v13ArtW',item.widthCm??'','number','min="0.1" step="0.1"'))}${field('Altura da arte (cm)',inp('v13ArtH',item.heightCm??'','number','min="0.1" step="0.1"'))}${field('Quantidade',inp('v13ArtQ',item.quantity||1,'number','min="1" step="1"'))}</div><label class="toggle" style="margin-top:16px"><input id="v13ArtApproved" type="checkbox" ${f.artApproved?'checked':''}> <b>A arte está resolvida / aprovada e pronta para produção</b></label><p class="hintline">Se a arte não estiver pronta, salve as medidas na própria OS e mantenha a etapa Arte.</p>`;
  showModal('Etapa Arte · OS #'+o.number,body,()=>{const w=Number(value('v13ArtW')),h=Number(value('v13ArtH')),q=Number(value('v13ArtQ'));
   if(![w,h,q].every(n=>Number.isFinite(n)&&n>0)||!Number.isInteger(q)){notify('Informe medidas e quantidade válidas.');return false;}
-  item.widthCm=w;item.heightCm=h;v20SetArtQuantity(o,item,q);f.artApproved=$('#v13ArtApproved').checked;
-  if(!f.artApproved){notify('Medidas salvas. A OS permanece em Arte até confirmar aprovação.');return true;}
-  const previous=o.status;item.status='A produzir';o.status='A produzir';o.statusChangedAt=today();followGuidedAdvance(o.id,previous);notify('Arte aprovada. Ao iniciar produção, abrirá a tela da Mimaki.');return true;
+  const current=db.orders.find(x=>x.id===oid),target=current?.items?.find(i=>i.id===iid);
+  if(!target||!v13PendingArt(target)||!['Arte','A produzir','Em produção','Aguardando acabamento'].includes(current.status)){
+   notify('A etapa mudou. Reabra a ficha da OS.');return false;
+  }
+  target.widthCm=w;target.heightCm=h;v20SetArtQuantity(current,target,q);
+  const approved=$('#v13ArtApproved').checked;
+  v13Flow(target).artApproved=approved;
+  if(approved){
+   target.status='A produzir';
+   const previous=current.status;
+   if(previous==='Arte')current.status='A produzir';
+   if(previous==='Aguardando acabamento')current.status='Em produção';
+   if(previous!==current.status){current.statusChangedAt=today();followGuidedAdvance(oid,previous);}
+  }
+  notify(approved?'Arte aprovada. Serviço liberado para produção.':'Medidas salvas. Este serviço continua em Arte.');
+  if(remaining.length||(openPrint&&approved))setTimeout(()=>{
+   const live=db.orders.find(x=>x.id===oid);
+   if(!live||modalState)return;
+   if(openPrint&&approved)v13Open(oid,iid,'print');
+   else v13Art(live,remaining);
+  },0);
+  return true;
  },'Salvar conferência da arte');
 }
-function v13Open(oid,iid,kind){const o=db.orders.find(x=>x.id===oid),i=o?.items?.find(x=>x.id===iid)||v13Item(o||{});if(!o||!i)return;
+function v13Open(oid,iid,kind){
+ const o=db.orders.find(x=>x.id===oid),i=o?.items?.find(x=>x.id===iid);
+ if(!o||!i){notify('OS ou serviço não encontrado. Reabra a ficha.');return;}
+ if(kind==='print'&&v13PendingArt(i)&&['Arte','A produzir','Em produção','Aguardando acabamento'].includes(o.status)){
+  v13Art(o,[iid],true);return;
+ }
  if(!v13LegacyGuard(o,i))return;
  v13Context={oid:o.id,iid:i.id,kind};v13ManualPrint=false;
  if(kind==='finish'){const f=v13Flow(i);v16StartFinishForOS(i,f);}
