@@ -6726,6 +6726,13 @@ const refreshCloudPanel=()=>{
  cloudSync.disabled=cloudSyncBusy||!loaded||!user||connectionError||pending>0||resetting;
 };
 const setStatus=v=>{cloudMetrics.status=v;state.textContent=v;refreshCloudPanel();};
+const recoveryKey='stefani_v22_pending_recovery';
+const saveRecovery=(changes,reason)=>{
+ try{localStorage.setItem(recoveryKey,JSON.stringify({at:new Date().toISOString(),changes,reason}));return true;}
+ catch(e){console.error('Não foi possível preservar a pendência',e);return false;}
+};
+const clearRecovery=()=>{try{localStorage.removeItem(recoveryKey)}catch(e){}};
+const getRecovery=()=>{try{return JSON.parse(localStorage.getItem(recoveryKey)||'null')}catch(e){return null}};
 const auditKey='stefani_v22_sync_audit';
 const auditLog=(status,changes,detail='')=>{
  try{
@@ -6742,6 +6749,33 @@ auditBox.hidden=true;auditBox.style.cssText='max-height:240px;overflow:auto;font
 const auditPending=document.createElement('div');
 auditPending.style.cssText='font-size:12px;padding:4px 0';
 cloudPanel.append(auditPending,auditButton,auditBox);
+const recoveryButton=document.createElement('button');
+recoveryButton.type='button';recoveryButton.textContent='Conferir gravação não confirmada';
+recoveryButton.style.cssText='margin:8px 0;padding:7px 11px;border-radius:8px;cursor:pointer';
+recoveryButton.onclick=async()=>{
+ const saved=getRecovery();
+ if(!saved){warn('Nenhuma gravação local aguardando conferência.');return;}
+ if(!user){warn('Entre na conta autorizada para conferir a pendência.');return;}
+ try{
+  const fresh=await getDocsFromServer(col);countServerQuery(fresh);
+  const remote=new Map(fresh.docs.map(x=>[x.id,x]));
+  const confirmed=saved.changes.every(c=>{
+   const item=remote.get(c.key);
+   if(c.value===null)return !item;
+   if(!item)return false;
+   try{return JSON.stringify(JSON.parse(item.data().payload))===JSON.stringify(c.value)}
+   catch(e){return false;}
+  });
+  if(confirmed){
+   clearRecovery();auditLog('Pendência conferida no Firebase',saved.changes);
+   refreshAudit();warn('A gravação já está confirmada no Firebase. Nenhum pagamento foi reenviado.');
+  }else{
+   warn('Esta gravação ainda não corresponde aos dados do Firebase. NÃO reenvie automaticamente: confira os valores e a OS antes de registrar novamente, para evitar duplicidade.');
+  }
+ }catch(e){warn('Não foi possível consultar o Firebase. A cópia local permanece guardada.');}
+};
+cloudPanel.append(recoveryButton);
+
 const refreshAudit=()=>{
  auditPending.textContent=pending?'Gravações aguardando confirmação: '+pending:'Nenhuma gravação em andamento';
  if(!auditBox.hidden){
@@ -6930,10 +6964,12 @@ window.studioCloudPilot={
   if(!changes.length)return;
   lastSaved=value;
   pending++;
+  saveRecovery(changes,'Gravação iniciada — aguardando confirmação');
   auditLog('Pendente',changes);
   refreshAudit();
   setStatus('☁ Salvando alterações…');
-  chain=chain.then(async()=>{await writeChanges(changes);auditLog('Confirmado pelo Firebase',changes);refreshAudit();}).catch(async e=>{
+  chain=chain.then(async()=>{await writeChanges(changes);clearRecovery();auditLog('Confirmado pelo Firebase',changes);refreshAudit();}).catch(async e=>{
+    saveRecovery(changes,e?.code||e?.message||'Erro de gravação');
     auditLog('Falha — não confirmado',changes,e?.code||e?.message||'Erro');refreshAudit();
     console.error('Falha de sincronização',e);
     const reason=e?.code==='pilot/conflict'?'Outra pessoa mudou o mesmo registro. Sua edição não foi enviada; atualize a tela e confira novamente.':summarizeError(e);
