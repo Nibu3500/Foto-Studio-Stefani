@@ -6726,6 +6726,35 @@ const refreshCloudPanel=()=>{
  cloudSync.disabled=cloudSyncBusy||!loaded||!user||connectionError||pending>0||resetting;
 };
 const setStatus=v=>{cloudMetrics.status=v;state.textContent=v;refreshCloudPanel();};
+const auditKey='stefani_v22_sync_audit';
+const auditLog=(status,changes,detail='')=>{
+ try{
+  const old=JSON.parse(localStorage.getItem(auditKey)||'[]');
+  const entries=Array.isArray(old)?old:[];
+  entries.unshift({at:new Date().toISOString(),status,items:changes.map(c=>c.key),detail:String(detail).slice(0,220)});
+  localStorage.setItem(auditKey,JSON.stringify(entries.slice(0,80)));
+ }catch(e){console.warn('Histórico local indisponível',e);}
+};
+const auditButton=document.createElement('button');
+auditButton.type='button';auditButton.textContent='Histórico de gravações';auditButton.style.cssText='margin:8px 0;padding:7px 11px;border-radius:8px;cursor:pointer';
+const auditBox=document.createElement('div');
+auditBox.hidden=true;auditBox.style.cssText='max-height:240px;overflow:auto;font-size:12px;white-space:pre-wrap;line-height:1.5;padding:8px';
+const auditPending=document.createElement('div');
+auditPending.style.cssText='font-size:12px;padding:4px 0';
+cloudPanel.append(auditPending,auditButton,auditBox);
+const refreshAudit=()=>{
+ auditPending.textContent=pending?'Gravações aguardando confirmação: '+pending:'Nenhuma gravação em andamento';
+ if(!auditBox.hidden){
+  try{
+   const entries=JSON.parse(localStorage.getItem(auditKey)||'[]');
+   auditBox.textContent=entries.length?entries.slice(0,30).map(x=>
+    new Date(x.at).toLocaleString('pt-BR')+' — '+x.status+' — '+x.items.join(', ')+(x.detail?' — '+x.detail:'')
+   ).join('\\n'):'Nenhum registro local de gravação.';
+  }catch(e){auditBox.textContent='Histórico local indisponível.';}
+ }
+};
+auditButton.onclick=()=>{auditBox.hidden=!auditBox.hidden;refreshAudit();};
+
 const countRemoteRead=s=>{cloudMetrics.reads+=s.docChanges().length;};
 const countServerQuery=s=>{cloudMetrics.reads+=s.size;};
 const inspectCloudData=s=>{
@@ -6901,15 +6930,18 @@ window.studioCloudPilot={
   if(!changes.length)return;
   lastSaved=value;
   pending++;
+  auditLog('Pendente',changes);
+  refreshAudit();
   setStatus('☁ Salvando alterações…');
-  chain=chain.then(()=>writeChanges(changes)).catch(async e=>{
+  chain=chain.then(async()=>{await writeChanges(changes);auditLog('Confirmado pelo Firebase',changes);refreshAudit();}).catch(async e=>{
+    auditLog('Falha — não confirmado',changes,e?.code||e?.message||'Erro');refreshAudit();
     console.error('Falha de sincronização',e);
     const reason=e?.code==='pilot/conflict'?'Outra pessoa mudou o mesmo registro. Sua edição não foi enviada; atualize a tela e confira novamente.':summarizeError(e);
     try{localStorage.setItem('studio_v22_ultima_edicao_nao_sincronizada',JSON.stringify(value))}catch(_e){}
     warn('⚠ Não foi possível salvar na nuvem: '+reason+'\nFoi criada uma cópia de emergência neste navegador. Pare de editar e confira a sincronização antes de continuar.');
     connectionError=true;
     setStatus('⚠ Erro de sincronização');
-  }).finally(()=>{pending--;if(pending===0){if(!connectionError)void continueAfterWrite();else loaded=false;}});
+  }).finally(()=>{pending--;refreshAudit();if(pending===0){if(!connectionError)void continueAfterWrite();else loaded=false;}});
  }
 };
 function runListener(){
