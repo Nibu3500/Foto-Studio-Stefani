@@ -7035,5 +7035,66 @@ document.addEventListener('change',e=>{
  document.addEventListener('keydown',e=>{if(!guard.hidden&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();}},true);
 })();
 </script>
+
+<style>
+#stefaniTabGuard{position:fixed;inset:0;z-index:2147483645;background:rgba(9,16,30,.94);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:system-ui}
+#stefaniTabGuard[hidden]{display:none!important}
+#stefaniTabGuard>div{max-width:470px;background:#1b2b42;border:1px solid #64748b;border-radius:18px;padding:30px}
+#stefaniTabGuard button{padding:11px 17px;margin:5px;border:0;border-radius:9px;cursor:pointer;font-weight:700}
+#stefaniTabTake{background:#67d4b0;color:#10221d}
+#stefaniTabBack{background:#e5e7eb;color:#111827}
+</style>
+<div id="stefaniTabGuard" hidden role="dialog" aria-modal="true" aria-labelledby="stefaniTabTitle"><div>
+<h2 id="stefaniTabTitle">Foto Studio Stefani já está aberto em outra aba</h2>
+<p id="stefaniTabMessage">Para evitar alterações simultâneas, use apenas uma aba por vez.</p>
+<button id="stefaniTabBack" type="button">Voltar para a aba original</button>
+<button id="stefaniTabTake" type="button">Assumir nesta aba</button>
+</div></div>
+<script>
+(function(){
+ const KEY='stefani_v22_active_tab_lease',TTL=8500,INTERVAL=2000;
+ const id=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random();
+ const overlay=document.getElementById('stefaniTabGuard'),msg=document.getElementById('stefaniTabMessage');
+ const back=document.getElementById('stefaniTabBack'),take=document.getElementById('stefaniTabTake');
+ let owns=false,available=true;
+ function read(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){available=false;return null}}
+ function write(){try{localStorage.setItem(KEY,JSON.stringify({id,until:Date.now()+TTL}));return true}catch(e){available=false;return false}}
+ function block(message){owns=false;overlay.hidden=false;msg.textContent=message||'Para evitar alterações simultâneas, use apenas uma aba por vez.';}
+ function acquire(force){
+  if(!available){overlay.hidden=true;owns=true;return;}
+  const current=read();
+  if(!force&&current&&current.id!==id&&current.until>Date.now()){block();return;}
+  if(!write()){overlay.hidden=true;owns=true;return;}
+  const check=read();owns=check?.id===id;
+  if(owns)overlay.hidden=true;else block();
+ }
+ acquire(false);
+ setInterval(()=>{
+  if(!available)return;
+  const current=read();
+  if(owns){
+   if(current&&current.id!==id&&current.until>Date.now()){block('Esta aba foi desativada porque outra assumiu o sistema.');return;}
+   write();
+  }else if(!current||current.until<=Date.now()){msg.textContent='A outra aba parece ter sido fechada. Você pode assumir nesta aba.';}
+ },INTERVAL);
+ window.addEventListener('storage',e=>{
+  if(e.key!==KEY||!available)return;
+  const current=read();
+  if(owns&&current&&current.id!==id&&current.until>Date.now())block('Esta aba foi desativada porque outra assumiu o sistema.');
+ });
+ take.addEventListener('click',e=>{
+  e.preventDefault();e.stopPropagation();
+  const editing=window.studioPilotBridge?.isEditing?.();
+  if(editing&&!confirm('Existe uma edição aberta nesta aba. Antes de assumir, confira e salve os dados. Deseja continuar mesmo assim?'))return;
+  const current=read();
+  if(current&&current.id!==id&&current.until>Date.now()&&!confirm('A aba anterior será bloqueada. Antes de continuar, confirme que não há dados sem salvar nela. Assumir agora?'))return;
+  acquire(true);
+ });
+ back.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();msg.textContent='Volte manualmente à aba original do navegador. Esta aba continua bloqueada.';});
+ overlay.addEventListener('click',e=>{if(e.target!==take&&e.target!==back)e.stopPropagation();});
+ window.addEventListener('pagehide',()=>{if(owns&&read()?.id===id){try{localStorage.removeItem(KEY)}catch(e){}}});
+ document.addEventListener('keydown',e=>{if(!overlay.hidden&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();}},true);
+})();
+</script>
 </body>
 </html>
