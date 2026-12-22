@@ -6884,6 +6884,17 @@ async function writeChanges(changes){
 window.studioCloudPilot={
  isReady:()=>loaded&&!!user&&!connectionError&&!resetting,
  isSynced:()=>loaded&&!!user&&!connectionError&&pending===0&&!resetting,
+ async verifyConnection(){
+  if(!user||resetting||pending>0)return false;
+  try{
+   const fresh=await getDocsFromServer(col);
+   countServerQuery(fresh);snapshot=fresh;connectionError=false;
+   if(!loaded){loaded=true;gate.hidden=true;bar.hidden=false;appRoot.hidden=false;appRoot.inert=false;}
+   if(!bridge.isEditing())applySnapshot(fresh);
+   else{inspectCloudData(fresh);setStatus('☁ Conexão confirmada — edição preservada');}
+   return true;
+  }catch(e){connectionError=true;setStatus('⚠ Sem conexão com a nuvem — edição bloqueada');return false;}
+ },
  persist(current){
   if(!loaded||!user||resetting||connectionError){warn('Não é possível salvar agora. Aguarde a sincronização do Firebase e confira sua conexão.');return;}
   const value=deep(current),changes=diff(lastSaved,value);
@@ -6992,6 +7003,36 @@ document.addEventListener('change',e=>{
  window.addEventListener('resize',schedule,{passive:true});
  if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(schedule);observer.observe(cloud);observer.observe(dock);observer.observe(header);}
  schedule();
+})();
+</script>
+
+<style>
+#stefaniIdleGuard{position:fixed;inset:0;z-index:2147483646;background:rgba(9,16,30,.92);color:white;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:system-ui}
+#stefaniIdleGuard[hidden]{display:none!important}
+#stefaniIdleGuard>div{max-width:440px;background:#1b2b42;border:1px solid #64748b;border-radius:18px;padding:30px}
+#stefaniIdleGuard button{padding:12px 25px;border:0;border-radius:9px;background:#67d4b0;color:#10221d;font-weight:bold}
+</style>
+<div id="stefaniIdleGuard" hidden role="dialog" aria-modal="true" aria-labelledby="stefaniIdleTitle"><div>
+<h2 id="stefaniIdleTitle">Sistema em repouso</h2>
+<p id="stefaniIdleMessage">Inativo há 15 minutos. Clique para continuar.</p>
+<button type="button" id="stefaniIdleResume">Continuar</button></div></div>
+<script>
+(function(){
+ const guard=document.getElementById('stefaniIdleGuard'),msg=document.getElementById('stefaniIdleMessage'),btn=document.getElementById('stefaniIdleResume');
+ let last=Date.now(),busy=false;
+ for(const type of ['pointerdown','keydown','touchstart','wheel'])document.addEventListener(type,()=>{if(guard.hidden)last=Date.now();},{capture:true,passive:true});
+ setInterval(()=>{if(guard.hidden&&Date.now()-last>=900000){guard.hidden=false;msg.textContent='Inativo há 15 minutos. Clique para continuar.';btn.focus();}},10000);
+ guard.addEventListener('click',e=>{if(e.target!==btn)e.stopPropagation();});
+ btn.addEventListener('click',async e=>{
+  e.preventDefault();e.stopPropagation();if(busy)return;
+  busy=true;btn.disabled=true;msg.textContent='Reconectando, aguarde...';
+  try{
+   if(await window.studioCloudPilot?.verifyConnection?.()){guard.hidden=true;last=Date.now();}
+   else msg.textContent='Sem conexão confirmada com o Firebase. Dados na tela preservados. Tente novamente.';
+  }catch(e){msg.textContent='Falha ao confirmar conexão. Tente novamente.';}
+  finally{busy=false;btn.disabled=false;btn.textContent=guard.hidden?'Continuar':'Tentar novamente';}
+ });
+ document.addEventListener('keydown',e=>{if(!guard.hidden&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();}},true);
 })();
 </script>
 </body>
