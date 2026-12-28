@@ -3141,7 +3141,7 @@ function newOS(id,addItem=false){
   orderItems(existing).some(item=>item.status==='Pronto')
  ))return v24EditReadyOSData(id);
  const old=db.orders.find(o=>o.id===id);
- const o=old?structuredClone(old):{id:rand(),number:Math.max(100,...db.orders.map(x=>num(x.number)))+1,date:today(),statusChangedAt:today(),client:'',service:'',description:'',status:'Arte',total:0,priceDefined:false,completedAt:'',notes:'',payments:[],materialId:'',materialQty:0,materialApplied:false,manualNext:false,next:''};
+ const o=old?structuredClone(old):{id:rand(),number:Math.max(100,...db.orders.map(x=>num(x.number)))+1,date:today(),statusChangedAt:today(),client:'',service:'',description:'',status:'Aguardando cliente',total:0,priceDefined:false,completedAt:'',notes:'',payments:[],materialId:'',materialQty:0,materialApplied:false,manualNext:false,next:''};
  let items=structuredClone(orderItems(o));if(addItem)items.push({id:rand(),service:'',description:'',quantity:1,unitPrice:null,total:0,priceBasis:'total',status:'A produzir',widthCm:null,heightCm:null,materialOrigin:'',productionMaterialType:''});
  let pays=structuredClone(o.payments||[]);
  // Previsão padrão: próximo dia útil (segunda a sexta), sem calendário de feriados.
@@ -3353,6 +3353,69 @@ function newOS(id,addItem=false){
  // Autocomplete de clientes: nunca mostra a lista completa antes de digitar.
  const clientInput=$('#oClient'),clientList=$('#os-v23-client-suggestions');
  const phoneInput=$('#oPhone'),phoneClientList=$('#os-v23-phone-clients');
+ if(!old){
+  const hint=document.createElement('div');hint.className='hintline';hint.setAttribute('role','status');hint.style.padding='8px 0';hint.textContent='Cole o print do perfil do WhatsApp com Ctrl+V para preencher nome e telefone.';
+  clientInput.closest('.os-v23-card').querySelector('.os-v23-card-heading').after(hint);
+  let busy=false;
+  modal.addEventListener('paste',async e=>{
+   const clip=e.clipboardData;
+   const blob=Array.from(clip?.files||[]).find(f=>f.type.startsWith('image/'))||Array.from(clip?.items||[]).find(i=>i.type.startsWith('image/'))?.getAsFile();
+   if(!blob)return;
+   e.preventDefault();if(busy)return;
+   if((clientInput.value.trim()||phoneInput.value.trim())&&!window.confirm('Substituir os dados do cliente pelos dados do print?'))return;
+   busy=true;hint.textContent='Lendo o print neste dispositivo…';
+   const initial=[clientInput.value,phoneInput.value];
+   let frame,timer,observer,url,receive;
+   try{
+    url=URL.createObjectURL(blob);const img=new Image();img.src=url;await img.decode();
+    if(!modal.isConnected)return;
+    const canvas=document.createElement('canvas'),scale=Math.min(2,3000/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    function readContactFrame(){
+     window.onmessage=async ev=>{
+      if(ev.source!==parent)return;let worker;
+      try{
+       const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+       await new Promise((ok,fail)=>{script.onload=ok;script.onerror=fail;document.head.append(script)});
+       worker=await Tesseract.createWorker('por+eng',1,{cacheMethod:'none',workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1'});
+       await worker.setParameters({tessedit_pageseg_mode:'11'});
+       const result=await worker.recognize(ev.data);parent.postMessage({contactText:result.data.text||''},'*');
+      }catch{parent.postMessage({contactError:true},'*')}finally{if(worker)await worker.terminate()}
+     };
+    }
+    const png=canvas.toDataURL();frame=document.createElement('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');frame.srcdoc='<script>('+readContactFrame.toString()+')()<\/script>';
+    const raw=await new Promise((resolve,reject)=>{
+     receive=ev=>{if(ev.source!==frame.contentWindow)return;if(ev.data?.contactError)reject(Error('OCR'));else if(typeof ev.data?.contactText==='string')resolve(ev.data.contactText)};
+     window.addEventListener('message',receive);frame.onload=()=>frame.contentWindow.postMessage(png,'*');timer=setTimeout(()=>reject(Error('timeout')),90000);
+     observer=new MutationObserver(()=>{if(!modal.isConnected)reject(Error('closed'))});observer.observe(document.body,{childList:true,subtree:true});modal.append(frame);
+    });
+    if(!modal.isConnected)return;
+    if(initial[0]!==clientInput.value||initial[1]!==phoneInput.value){hint.textContent='Leitura descartada para preservar sua edição.';return}
+    const lines=raw.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    const matches=[];
+    for(let i=0;i<lines.length;i++){
+     const re=/(?:\+?55[\s.-]*)?(?:\(\s*[1-9]\d\s*\)|[1-9]\d)[\s.-]*\d{4,5}[\s.-]*\d{4}(?!\d)/g;
+     for(const m of lines[i].matchAll(re)){const p=v21PhoneInfo(m[0]);if(p.valid)matches.push({p,i})}
+    }
+    const unique=[...new Set(matches.map(m=>m.p.digits))];
+    if(unique.length!==1){hint.textContent='Não foi possível identificar um único telefone. Confira ou preencha manualmente.';return}
+    const hit=matches[0];
+    const clean=s=>s.replace(/^[~～≈\-–\s]+/,'').trim();
+    const plausible=s=>/^[\p{L}][\p{L}\p{M}\s.'’-]{1,89}$/u.test(s)&&! /^(whatsapp|dados do contato|informações do contato|perfil|recado|mensagem|ligar|pesquisar|adicionar|bloquear|silenciar|notificações|mídia|arquivos|links|sobre|contato|editar|video|vídeo|áudio|chamada)(?:\s|$)/i.test(s);
+    const nearby=[lines[hit.i+1],lines[hit.i-1]].filter(Boolean);
+    const marked=nearby.find(s=>/^[~～≈]/.test(s)&&plausible(clean(s)));
+    const names=nearby.map(clean).filter(plausible);
+    const name=marked?clean(marked):names.length===1?names[0]:'';
+    phoneInput.value=hit.p.formatted;
+    if(name)clientInput.value=name;
+    else {clientInput.value='';phoneInput.dispatchEvent(new Event('input',{bubbles:true}));}
+    hideClientSuggestions();hidePhoneClients();
+    hint.textContent=name?'Dados preenchidos. Confira nome e telefone antes de salvar.':'Telefone preenchido. Confira e informe o nome se necessário.';
+    (clientInput.value.trim()?modal.querySelector('.v6-i-service'):clientInput)?.focus();
+   }catch{if(modal.isConnected)hint.textContent='Não foi possível ler o print. Tente novamente ou preencha manualmente.'}
+   finally{clearTimeout(timer);observer?.disconnect();if(receive)window.removeEventListener('message',receive);frame?.remove();if(url)URL.revokeObjectURL(url);busy=false;}
+  });
+ }
+
  const clientNames=[...new Set(db.orders.map(x=>String(x.client||'').trim()).filter(Boolean))];
  // As OS mais recentes prevalecem; nomes repetidos e telefones iguais são deduplicados.
  const phoneHistory=[];
