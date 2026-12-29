@@ -1075,6 +1075,22 @@ html[data-theme="dark"] .v16-symbol{background:linear-gradient(135deg,#423568,#6
 .v32-rank-more summary{cursor:pointer;padding:12px 6px;color:var(--accent);font-weight:700;font-size:12px}
 @media(max-width:520px){.v32-rank-row{grid-template-columns:24px minmax(0,1fr) 43px 29px minmax(69px,auto);gap:5px;padding:10px 2px;font-size:11px}.v32-rank-count small{font-size:9px}.v32-rank-value{font-size:11px}}
 </style>
+<style>#payPanel{font-size:13px;margin:12px 0;overflow-wrap:anywhere}
+#payPanel .pqCards,#payPanel .pqGrid{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}
+#payPanel .pqGrid{grid-template-columns:1.25fr 1fr}
+#payPanel .pqCards button,#payPanel .pqList button{color:var(--ink);text-align:left;padding:15px;background:var(--panel)}
+#payPanel .pqCards strong{display:block;font-size:21px;margin-top:6px}
+#payPanel small{color:var(--muted);display:block;margin-top:5px}
+#payPanel .pqList{max-height:480px;overflow:auto}
+#payPanel .pqList button{display:grid;grid-template-columns:1fr auto auto;gap:10px;width:100%;align-items:center;border:0;border-bottom:1px solid var(--line)}
+#payPanel button[aria-pressed=true],#payPanel button[aria-pressed]:hover{background:var(--accent-soft);box-shadow:inset 4px 0 var(--accent)}
+#payPanel .pqWa{background:#08795b;color:white;width:100%}
+#payPanel .pqWa:disabled{opacity:.5;cursor:default}
+#payPanel article{border-top:1px solid var(--line);margin-top:15px;padding-top:15px}
+#payPanel .responsive-actions{margin-top:14px}
+@media(max-width:980px){#payPanel .pqGrid{grid-template-columns:minmax(0,1fr)}#payPanel .pqList{max-height:260px}}
+@media(max-width:580px){#payPanel .pqCards{grid-template-columns:1fr 1fr;gap:6px}#payPanel .pqCards button:first-child{grid-column:1/-1}#payPanel .pqList button{padding:10px;gap:6px;font-size:12px}#payPanel .pill{max-width:110px}}
+</style>
 </head>
 <body>
 
@@ -1976,6 +1992,126 @@ function togglePanorama(){
  try{localStorage.setItem(panoramaKey,panoramaCollapsed?'1':'0')}catch(e){}
  const root=$('#osWorkspace');if(root){root.classList.toggle('panorama-is-closed',panoramaCollapsed);const aside=root.querySelector('.os-panorama');if(aside){aside.querySelectorAll('[data-action="toggle-panorama"]').forEach(b=>b.setAttribute('aria-expanded',String(!panoramaCollapsed)));}}
 }
+
+// Painel exclusivo da etapa de retirada com saldo. A tabela original continua disponível.
+const payQueue={filter:'all',key:'',stage:''};
+function payStage(s){
+ return /^(?:pagar|a pagar|so pagar|somente pagar)$/.test(normalizedSearch(s||'').trim());
+}
+function payState(o){
+ const events=(Array.isArray(o.history)?o.history:[]).filter(h=>h.category==='cobranca'&&h.at);
+ const last=events.at(-1),start=o.statusChangedAt;
+ const age=validISO(start)?daysElapsed(start):null;
+ let type='pix',label='Conferir Pix',rank=3;
+ if(last?.until && last.until>today()){
+  type='wait';label=(last.kind==='promise'?'Promessa ':'Lembrar ')+dateLabel(last.until);rank=5;
+ }else if(last?.kind==='promise'){
+  label='Conferir promessa';rank=0;
+ }else if(last||age>=3){
+  type='charge';label=age>=15?'Prioridade':last?'Retomar cobrança':'Cobrar hoje';rank=age>=15?1:2;
+ }else if(age===0){
+  type='wait';label='Aguardar';rank=4;
+ }
+ return {o,events,type,label,rank,age,color:rank<=1||(type==='charge'&&age>=7)?'red':type==='charge'?'orange':type==='pix'?'blue':'green'};
+}
+function payGroups(list){
+ const map=new Map();
+ for(const o of list){
+  if(!payStage(o.status)||o.financialUnverified||amountOwed(o)<.01)continue;
+  const name=String(o.client||'').trim(),n=normalizedSearch(name),p=v21PhoneInfo(o.phone);
+  const key=JSON.stringify(p.valid&&n&&!n.includes('balcao')?[n,p.digits]:[o.id]);
+  if(!map.has(key))map.set(key,{name:name||'Sem nome',key,p,rows:[]});
+  map.get(key).rows.push(payState(o));
+ }
+ const sort=(a,b)=>a.rank-b.rank||(b.age??-1)-(a.age??-1);
+ return [...map.values()].map(g=>{
+  g.rows.sort(sort);g.first=g.rows[0];g.total=sum(g.rows,r=>amountOwed(r.o));return g;
+ }).sort((a,b)=>sort(a.first,b.first));
+}
+function payPanel(list){
+ const root=$('#payPanel');if(!root)return;
+ const stage=orderFilters.statuses.size===1&&!orderFilters.quickView?[...orderFilters.statuses][0]:'';
+ if(stage!==payQueue.stage)Object.assign(payQueue,{stage,filter:'all',key:''});
+ root.hidden=!payStage(stage);root.replaceChildren();if(root.hidden)return;
+ const groups=payGroups(list),filter=payQueue.filter;
+ const visible=groups.filter(g=>filter==='all'||g.first.type===filter);
+ const selected=visible.find(g=>g.key===payQueue.key)||visible[0];
+ const cards=[['all','Total a receber',brl(sum(groups,g=>g.total))],['pix','Conferir Pix'],['charge','Cobrar hoje']];
+ root.innerHTML=`<div class="pqCards">${cards.map(([id,title,total])=>{
+ const count=groups.filter(g=>id==='all'||g.first.type===id).length;
+ return `<button type="button" data-pq-filter="${id}" aria-pressed="${id===filter}" class="card">${title}<strong>${total||count}</strong><small>${count} cliente${count===1?'':'s'}</small></button>`;
+ }).join('')}</div>
+ <div class="pqGrid"><section class="card"><div class="toolbar"><b>Pendências por cliente</b><small>Nos filtros atuais</small></div>
+ <div class="pqList">${visible.map((g,i)=>`<button type="button" data-pq-row="${i}" aria-pressed="${selected===g}"><b>${safe(g.name)}<small>${g.rows.length} OS</small></b><span class="pill ${g.first.color}">${safe(g.first.label)}</span><b>${brl(g.total)}</b></button>`).join('')||'<p class="empty">Nenhum cliente neste filtro.</p>'}</div></section>
+ <section class="card card-pad" id="pqDetail">${selected?payDetail(selected):'Selecione outro filtro para consultar as pendências.'}</section></div>
+ <p class="hintline">Saldos confirmados por cliente. OS sem preço ou com pagamento a conferir continuam na tabela abaixo. A prioridade considera a pendência mais urgente.</p>`;
+ root.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if(d.pqFilter||d.pqRow!=null){
+   const pos=root.querySelector('.pqList').scrollTop;
+   payQueue.filter=d.pqFilter||filter;payQueue.key=visible[d.pqRow]?.key||'';
+   payPanel(filteredOrders());
+   if(!d.pqFilter)root.querySelector('.pqList').scrollTop=pos;
+   if(d.pqRow!=null&&innerWidth<980)$('#pqDetail').scrollIntoView({block:'center'});
+   return;
+  }
+  if(!selected)return;
+  payQueue.key=selected.key;
+  const r=selected.rows[d.pqIndex];
+  if(d.pqAction==='pay')return reviewPickupPayment(r.o);
+  if(d.pqAction==='wa')return payMessage(selected);
+  if(['promise','later','sent'].includes(d.pqAction))payNote([r],d.pqAction);
+ };
+}
+function payDetail(g){
+ return `<div class="section-title"><h3>${safe(g.name)}</h3><b>${brl(g.total)}</b></div>
+ <small>${g.p.valid?safe(g.p.formatted):'Confira o telefone na OS antes de abrir o WhatsApp.'}</small>
+ <p class="pill orange">Confira se o Pix caiu antes de cobrar.</p>
+ <button type="button" class="button pqWa" data-pq-action="wa" ${g.p.valid?'':'disabled'}>Cobrar pelo WhatsApp</button>
+ ${g.rows.map(({o,events,label,color},i)=>`<article><b>OS #${safe(o.number)} · ${safe(orderServices(o).join(', '))} · ${brl(amountOwed(o))}</b>
+ <p><span class="pill ${color}">${safe(label)}</span></p>
+ <strong>Histórico</strong>
+ <small>${validISO(o.statusChangedAt)?dateLabel(o.statusChangedAt)+' · Entrada na etapa':'Data de entrada não registrada'}</small>
+ ${events.map(h=>`<small>${safe(new Date(h.at).toLocaleDateString('pt-BR'))} · ${safe(h.title)} ${safe(h.details)}</small>`).join('')}
+ <div class="responsive-actions">${[['pay','Registrar pagamento'],['promise','Prometeu pagar'],['later','Lembrar depois'],['sent','Já cobrei']].map(([a,t])=>`<button type="button" class="button small ${a==='pay'?'primary':'soft'}" data-pq-action="${a}" data-pq-index="${i}">${t}</button>`).join('')}</div></article>`).join('')}`;
+}
+function payNote(rows,kind){
+ const title={promise:'Prometeu pagar',later:'Lembrar depois',sent:'Cobrado pelo WhatsApp'}[kind];
+ showModal(title,`<p>${safe(rows[0].o.client)} · ${rows.map(r=>'OS #'+safe(r.o.number)).join(', ')}</p>
+ <label>${kind==='promise'?'Data combinada':'Lembrar em'}<input class="input" required type="date" id="pqDate" min="${today()}" value="${daysAgo(kind==='sent'?-3:-1)}"></label>`,()=>{
+  if(!window.studioCloudPilot?.isReady?.()){notify('Aguarde a sincronização.');return false}
+  const until=$('#pqDate').value;
+  if(!validISO(until)||until<today())return false;
+  for(const {o} of rows){
+   v18AddHistory(o,title,(kind==='promise'?'para ':'· lembrar em ')+dateLabel(until),'cobranca');
+   Object.assign(o.history.at(-1),{kind,until});
+  }
+ },'Salvar lembrete');
+}
+function payMessage(g){
+ const rows=g.rows.filter(r=>r.type!=='wait');
+ const selectable=rows.length?rows:g.rows;
+ showModal('Revisar cobrança',`<b>${safe(g.name)} · ${safe(g.p.formatted)}</b>
+ <p>Selecione os serviços. Confira o número e o Pix antes de enviar.</p>
+ ${g.rows.map((r,i)=>`<label class="mini-row"><input type="checkbox" data-pq-check="${i}" ${selectable.includes(r)&&r.type!=='wait'?'checked':''}> OS #${safe(r.o.number)} · ${safe(orderServices(r.o).join(', '))} · ${brl(amountOwed(r.o))} · ${safe(r.label)}</label>`).join('')}
+ <textarea id="pqText" aria-label="Mensagem" rows="6" required></textarea>
+ <p class="hintline">Alterar a seleção refaz a mensagem. Abrir a conversa não registra o envio.</p>
+ <button type="button" class="button soft" id="pqSent" disabled>Já enviei · registrar cobrança</button>`,()=>{
+  if(!chosen().length||!$('#pqText').value.trim())return false;
+  v28LaunchWhatsApp(g.p,$('#pqText').value.trim());$('#pqSent').disabled=false;return false;
+ },'Abrir WhatsApp');
+ const chosen=()=>[...document.querySelectorAll('[data-pq-check]:checked')].map(b=>g.rows[b.dataset.pqCheck]);
+ function draft(){
+  const picked=chosen();
+  const items=picked.map(({o})=>'OS #'+o.number+' · '+orderServices(o).join(', ')+' — '+brl(amountOwed(o))).join('\n');
+  $('#pqText').value=picked.length?`Oi, ${g.name.split(/\s+/)[0]}! Tudo bem? Aqui é da Foto Studio Stefani. Passando pra lembrar do pagamento que ficou em aberto.\n\n${items}${picked.length>1?'\nTotal: '+brl(sum(picked,r=>amountOwed(r.o))):''}\n\nQuando puder, consegue me confirmar o Pix? Se já fez o pagamento, pode desconsiderar. Agradecemos!`:'';
+  $('#pqSent').disabled=true;
+ }
+ draft();document.querySelectorAll('[data-pq-check]').forEach(b=>b.onchange=draft);
+ $('#pqSent').onclick=()=>{const picked=chosen();closeModal();payNote(picked,'sent')};
+}
+
 function refreshOrdersList({skipPanorama=false}={}){
  const priorMemo=v27OrderSearchMemo;
  v27OrderSearchMemo=new WeakMap();
@@ -1984,7 +2120,7 @@ function refreshOrdersList({skipPanorama=false}={}){
  const chipRoot=$('#stageFilterRoot');if(chipRoot)chipRoot.innerHTML=stageChips();
  const materialChipRoot=$('#materialFilterRoot');if(materialChipRoot)materialChipRoot.innerHTML=v24MaterialFilterChips();
  const quickRoot=$('#osQuickViews');if(quickRoot)quickRoot.outerHTML=quickOrderViews();
- const list=filteredOrders();body.innerHTML=rowsOrders(list);
+ const list=filteredOrders();body.innerHTML=rowsOrders(list);payPanel(list);
  // Panorama depende das OS e do período próprio, não do texto pesquisado.
  if(!skipPanorama){const panorama=$('#osWorkspace .os-panorama');if(panorama)panorama.outerHTML=panoramaProduction();}
  const count=$('#ordersFilterCount');
@@ -2505,6 +2641,7 @@ function ordersPage(){
   <div id="stageFilterRoot">${stageChips()}</div>
   <div id="materialFilterRoot">${v24MaterialFilterChips()}</div>
  </div>
+ <div id="payPanel" hidden></div>
  <div class="os-workspace ${panoramaCollapsed?'panorama-is-closed':''}" id="osWorkspace">
  <div class="card os-orders-table"><div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="selectAllOS" aria-label="Selecionar todas as OS exibidas"></th><th>OS / Cliente<button type="button" class="button small soft v28-wa-sort" id="v28PickupSort" data-action="v28-sort-pickup" title="${safe(v28PickupSortTitle())}" aria-label="${safe(v28PickupSortText()+'. '+v28PickupSortTitle())}">${safe(v28PickupSortText())}</button><button type="button" class="button small soft v28-wa-sort" id="contactSort" data-action="sort-contact" title="Alternar ordem do último contato">${contactSortText()}</button></th><th>Serviço</th><th>Valor / Recebido</th><th>Status</th><th>Próxima etapa</th><th>Ações</th><th>Data de conclusão</th></tr></thead><tbody id="ordersBody">${rowsOrders(filteredOrders())}</tbody></table></div></div>
  ${panoramaProduction()}
