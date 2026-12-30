@@ -654,6 +654,12 @@ dialog.p3preview{padding:0;border:0;border-radius:20px;max-height:92dvh;width:mi
 
 .vInkPaste{border:1px dashed var(--accent);border-radius:12px;background:var(--panel2);padding:12px;margin:10px 0 16px}.vInkPaste strong{display:block;margin-bottom:5px}.vInkPaste p{color:var(--muted);font-size:12px;margin:5px 0 10px}.vInkPaste .vInkStatus{margin:9px 0 0;color:var(--ink);font-size:12px;line-height:1.4}
 
+
+.vProdPicker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 16px}.vProdPick{display:grid;gap:6px;text-align:left;padding:16px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);min-width:0}.vProdPick strong{font-size:16px;white-space:normal}.vProdPick span{color:var(--muted);font-size:12px}.vProdPick.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}.vProdMetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}.vProdMetric{padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.vProdMetric small{display:block;color:var(--muted);font-size:11px;line-height:1.4}.vProdMetric strong{font-size:clamp(16px,2vw,24px);overflow-wrap:anywhere;margin:8px 0}.vProdTable{margin-bottom:12px}.vProdTable summary,.vProdOld summary{cursor:pointer;font-weight:700;padding:8px 0}.vProdOld{margin-top:18px}.vProdOldContent{padding-top:12px}.vProdColors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.vProdColors>div{display:grid;gap:7px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:12px}.vProdColors span{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px}.vProdColors i{height:11px;width:11px;border-radius:100%;display:inline-block}.vProdColors strong{font-size:17px}.vProdQuick{margin-right:8px}.vProdTable td small{color:var(--muted)}
+@media(max-width:850px){.vProdPicker,.vProdMetrics,.vProdColors{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:420px){.vProdPick{padding:12px 8px}.vProdMetric{padding:10px}.vProdMetric strong{font-size:15px}.vProdPicker{gap:7px}}
+
+#vProdPanel{scroll-margin-top:145px}
+
 </style>
 
 <style>
@@ -2468,7 +2474,7 @@ function dashboardFinance(t,r){
  <div class="db-columns"><section class="card card-pad"><div class="section-title"><h3>Comparativo com período anterior</h3><span class="sub">Períodos equivalentes</span></div>${prev?dashRows([['Faturamento',t.gross,prev.gross],['Gastos registrados',t.costTotal,prev.costTotal],['Resultado bruto estimado',t.result,prev.result]].map(([label,cur,old])=>`<div class="db-compare"><span>${safe(label)}</span><strong>${brl(cur)}</strong><small>Anterior ${brl(old)} · ${dashDelta(cur,old)}</small></div>`)):'<p class="hintline">Desde o início: não existe um período anterior para comparação.</p>'}</section>
  <section class="card card-pad"><div class="section-title"><h3>Detalhamento dos gastos</h3></div>${dashProgress('Compras de materiais',t.purchaseTotal,t.costTotal,'db-purple')}${dashProgress('Despesas cadastradas',t.expenseTotal,t.costTotal,'db-pink')}<p class="hintline">Os gastos acima consideram todos os lançamentos datados no período, pagos ou pendentes. Compras não são duplicadas em Despesas. O resultado não considera impostos e custos não cadastrados.</p></section></div>${v18PaymentCard(r)}${v20DashboardExtras(r,t)}`;
 }
-function dashboardProduction(t){
+function dashboardProductionLegacy(t){
  const orders=t.orders,pending=db.orders.filter(o=>!isCanceled(o)&&o.status!=='Concluída'),stages=orderedStatuses([...db.settings.statuses,...db.orders.map(o=>o.status)]).filter(s=>s!=='Cancelada');
  const stageCount=stages.map(status=>({status,count:orders.filter(o=>o.status===status).length}));
  const serviceMap=new Map();for(const o of orders){for(const i of orderItems(o)){const k=i.service||'Outros',x=serviceMap.get(k)||{name:k,count:0,value:0};x.count++;x.value+=num(i.total??(num(i.quantity)*num(i.unitPrice)));serviceMap.set(k,x)}}
@@ -2487,6 +2493,126 @@ function dashboardProduction(t){
  <div class="db-columns"><section class="card card-pad"><div class="section-title"><h3>Ordens de serviço por etapa</h3><span class="sub">OS cadastradas no período</span></div>${stageCount.map(x=>`<div class="db-category"><span>${safe(x.status)}</span><div class="db-mini-track"><div style="width:${x.count/max*100}%"></div></div><strong>${x.count}</strong></div>`).join('')}</section><section class="card card-pad"><div class="section-title"><h3>Serviços mais realizados</h3><span class="sub">Por quantidade de OS</span></div>${dashRows(services.map((x,i)=>`<div class="db-service-row"><b>${i+1}. ${safe(x.name)}</b><span>${x.count} OS</span><strong>${brl(x.value)}</strong></div>`),'Nenhuma OS nesse período.')}</section></div>
  <div class="db-columns"><section class="card card-pad"><div class="section-title"><h3>Retiradas e pagamentos</h3></div><div class="mini-row"><span>Prontas e quitadas</span><strong>${ready.length-unpaid.length}</strong></div><div class="mini-row"><span>Prontas e não quitadas / a conferir</span><strong>${unpaid.length}</strong></div><div class="mini-row"><span>Saldo das OS do período ainda não quitado</span><strong>${brl(t.owed)}</strong></div><button class="button small soft" data-go="os" style="margin-top:10px">Ver ordens de serviço →</button></section><section class="card card-pad"><div class="section-title"><h3>Alertas do estoque</h3></div>${dashRows(low.slice(0,7).map(x=>`<div class="mini-row"><span>${safe(x.name)}</span><strong>${dec(x.qty)} ${safe(x.unit||'')}</strong></div>`),'Nenhum material abaixo do mínimo.')}${low.length>7?`<p class="hintline">Mais ${low.length-7} materiais abaixo do mínimo.</p>`:''}<button class="button small" data-go="estoque" style="margin-top:10px">Ir para estoque →</button></section></div><p class="hintline">Aberturas por data da OS; conclusões por data real de conclusão. Sem previsão de entrega cadastrada, não calculamos pontualidade ou atraso. OS antigas sem data não entram nas conclusões por período.</p>`;
 }
+// Relatório por máquina: consulta somente leitura aos registros de produção.
+let vProdSelected='mimaki';
+const vProdMachines={mimaki:'Mimaki',laser:'Laser',bambu:'Bambu A1',other:'Outros / sem vínculo'};
+function vProdNumber(v){if(v===null||v===undefined||v===''||typeof v==='boolean')return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;}
+function vProdDay(at){if(validISO(at))return at;const d=new Date(at);return at&&Number.isFinite(d.getTime())?isoD(d):'';}
+function vProdArea(print){const w=vProdNumber(print?.widthCm),h=vProdNumber(print?.heightCm),q=vProdNumber(print?.quantity);return w>0&&h>0&&q>0?w*h*q/10000:null;}
+function vProdQty(item){return vProdNumber(item?.quantity);}
+function vProdLaserService(name){const v=normalizedSearch(name||'');return /\blaser\b|\bgravacao\b/.test(v)&&!/dtf|sublimacao|adesiv|impressao 3d/.test(v);}
+function vProdMapAdd(map,key,delta){if(delta!==null&&Number.isFinite(delta))map.set(key,(map.get(key)||0)+delta);}
+function vProdBucket(){return {orders:new Set(),services:new Map(),materials:new Map(),records:[],attempts:0,good:0,goodKnown:0,goodMissing:0,fail:0,area:0,areaKnown:0,ink:0,inkKnown:0,inkArea:0,inkForArea:0,inkAreaKnown:0,areaByMaterial:new Map(),colors:{C:0,M:0,Y:0,K:0},colorKnown:0,filament:0,filamentKnown:0,seconds:0,timeKnown:0,legacy:0,missing:0,duplicate:0};}
+function vProdService(bucket,service,q){const k=service||'Serviço não identificado',row=bucket.services.get(k)||{name:k,records:0,units:0,missing:0};row.records++;if(q!==null)row.units+=q;else row.missing++;bucket.services.set(k,row);}
+function vProdMaterial(bucket,line,machine){
+ if(!line)return;const q=vProdNumber(line.qty);if(q===null)return;
+ const name=line.materialName||db.materials.find(x=>x.id===line.materialId)?.name||'Material não identificado';
+ const rawUnit=String(line.unit||'Unidade não informada').trim();const unit=machine==='mimaki'&&rawUnit==='rolo'?'m lineares':rawUnit;
+ const key=[name,unit].join('|');const row=bucket.materials.get(key)||{name,unit,qty:0};row.qty+=q;bucket.materials.set(key,row);
+}
+function vProdStats(range){
+ const out={mimaki:vProdBucket(),laser:vProdBucket(),bambu:vProdBucket(),other:vProdBucket()};
+ const orders=new Map(db.orders.map(o=>[String(o.id),o])),items=new Map();
+ for(const o of db.orders)for(const i of orderItems(o))items.set(String(o.id)+'|'+String(i.id),i);
+ const logs=Array.isArray(db.productionLogs)?db.productionLogs:[],seen=new Set(),laserItems=new Set(),machineItems=new Set();
+ // Guarda os vínculos mesmo fora do mês, evitando atribuir de novo uma OS fechada em outro mês.
+ for(const l of logs){
+  if(!l)continue;const key=String(l.orderId)+'|'+String(l.itemId),item=items.get(key);
+  if(l.stageId==='v13-print'||['bambu-ok','bambu-fail'].includes(l.stageId))machineItems.add(key);
+  if(/\blaser\b/.test(normalizedSearch(l.stageName||''))&&l.stageId!=='v16-finish')laserItems.add(key);
+ }
+ for(const l of logs){
+  if(!l)continue;const key=String(l.orderId)+'|'+String(l.itemId),o=orders.get(String(l.orderId)),i=items.get(key);
+  let machine=null;
+  if(l.stageId==='v13-print')machine='mimaki';
+  else if(['bambu-ok','bambu-fail'].includes(l.stageId))machine='bambu';
+  else if(/\blaser\b/.test(normalizedSearch(l.stageName||''))&&l.stageId!=='v16-finish')machine='laser';
+  else continue;
+  const d=vProdDay(l.at);if(!d)continue;
+  // A Mimaki tem uma confirmação por serviço; Bambu, uma por mesa/tentativa.
+  const event=machine==='mimaki'?('mimaki:'+key):machine==='bambu'?(l.plateId?'bambu:'+key+'|'+l.plateId:(l.id?'bambu:'+l.id:'bambu:'+key+'|'+l.at+'|'+l.stageId)):('laser:'+key+'|'+(l.runId||'')+'|'+l.stageId);
+  const b=out[machine];if(seen.has(event)){if(inDates(d,range))b.duplicate++;continue;}seen.add(event);if(!inDates(d,range))continue;b.orders.add(String(l.orderId));b.attempts++;
+  const service=l.serviceName||i?.service||o?.service||'Serviço não identificado';
+  if(machine==='mimaki'){
+   const print=i?.flowV13?.printConfirmed?i.flowV13.print:null;
+   const q=vProdNumber(l.printedQuantity)??vProdNumber(print?.quantity),area=vProdNumber(l.printedAreaM2)??vProdArea(print);
+   b.good+=q??0;if(q===null)b.goodMissing++;else b.goodKnown++;
+   if(area!==null){b.area+=area;b.areaKnown++;const primary=(l.lines||[]).find(x=>x.primary)||(l.lines||[])[0];const name=primary?.materialName||db.materials.find(x=>x.id===primary?.materialId)?.name||'Material não informado';vProdMapAdd(b.areaByMaterial,name,area);}
+   const ink=vProdNumber(l.inkMl);
+   if(ink!==null){b.ink+=ink;b.inkKnown++;if(area>0){b.inkArea+=area;b.inkForArea+=ink;b.inkAreaKnown++;}
+    const colors=['C','M','Y','K'].map(ch=>vProdNumber(l.inkCMYK?.[ch]));
+    if(colors.every(x=>x!==null)&&Math.abs(colors.reduce((a,x)=>a+x,0)-ink)<=.00201){['C','M','Y','K'].forEach((ch,j)=>b.colors[ch]+=colors[j]);b.colorKnown++;}
+   }
+   vProdService(b,service,q);
+  }else if(machine==='bambu'){
+   const fail=l.stageId==='bambu-fail';if(fail)b.fail++;
+   const q=vProdNumber(l.goodPieces)??(!fail&&!l.plateId?vProdQty(i):null);
+   b.good+=q??0;if(q===null)b.goodMissing++;else b.goodKnown++;
+   const lines=Array.isArray(l.lines)?l.lines:[],weights=lines.filter(x=>normalizedSearch(x.unit||'')==='g').map(x=>vProdNumber(x.qty));
+   // Falha com explicitamente zero consumo é registrada com linhas vazias.
+   if(weights.length&&weights.every(v=>v!==null)){b.filament+=weights.reduce((a,x)=>a+x,0);b.filamentKnown++;}
+   else if(fail&&l.plateId&&Array.isArray(l.lines)&&!l.lines.length){b.filamentKnown++;}
+   let time=null;try{time=p3MesaDuration(l.duration)}catch{}if(time!==null&&Number.isFinite(time)&&time>=0){b.seconds+=time;b.timeKnown++;}
+   vProdService(b,service,q);
+  }else {
+   // Logs de estágios distintos podem ser do mesmo serviço; não replicar quantidade por etapa.
+   const k='quantity-laser:'+key;const first=!seen.has(k);seen.add(k);const q=first?vProdQty(i):null;
+   if(first){b.good+=q??0;if(q===null)b.goodMissing++;else b.goodKnown++;vProdService(b,service,q);}
+  }
+  for(const line of Array.isArray(l.lines)?l.lines:[])vProdMaterial(b,line,machine);
+  b.records.push({date:d,number:o?.number??l.orderNumber??'—',service,label:l.stageName||l.stageId,source:'Produção registrada',
+   amount:machine==='mimaki'?vProdNumber(l.inkMl):machine==='bambu'?(Array.isArray(l.lines)?l.lines.filter(x=>normalizedSearch(x.unit||'')==='g').reduce((a,x)=>a+(vProdNumber(x.qty)||0),0):null):null,unit:machine==='mimaki'?'mL':machine==='bambu'?'g':''});
+ }
+ // Laser sem etapa específica: só usar a conclusão datada da OS, rotulada como referência.
+ // Não atribuir uma data de produção fictícia, nem classificar copos ambíguos pela descrição.
+ for(const o of db.orders){
+  if(isCanceled(o)||isProposal(o)||o.status!=='Concluída'||!validISO(o.completedAt)||!inDates(o.completedAt,range))continue;
+  for(const i of orderItems(o)){
+   const key=String(o.id)+'|'+String(i.id);if(machineItems.has(key)||laserItems.has(key))continue;
+   const explicit=vProdLaserService(i.service);const b=explicit?out.laser:out.other;const q=vProdQty(i);
+   b.orders.add(String(o.id));b.legacy++;b.good+=q??0;if(q===null)b.goodMissing++;else b.goodKnown++;
+   vProdService(b,i.service,q);
+   b.records.push({date:o.completedAt,number:o.number,service:i.service||'Serviço não identificado',label:'OS concluída',source:explicit?'Data de conclusão da OS (não é data da máquina)':'Sem registro de máquina',amount:null,unit:''});
+  }
+ }
+ return out;
+}
+function vProdFmt(v,unit){return v===null||!Number.isFinite(v)?'—':dec(v,(!unit||unit==='un')?0:unit==='horas'?2:3)+(unit?' '+unit:'');}
+function vProdMetric(label,value,unit,description,histLabel){return '<div class="vProdMetric"><small>'+safe(label)+'</small><div class="vHist-value"><strong>'+safe(vProdFmt(value,unit))+'</strong>'+(histLabel?vHistButton(histLabel,'advanced'):'')+'</div><small>'+safe(description)+'</small></div>';}
+function vProdDetail(machine,data){
+ const b=data[machine],hist=machine==='mimaki'?'Mimaki':machine==='bambu'?'Bambu':'Laser';
+ let metrics='';
+ if(machine==='mimaki'){
+  metrics=vProdMetric('Impressões concluídas',b.attempts,'','Pela data de confirmação','Mimaki · impressões concluídas')+
+   vProdMetric('Área das artes',b.areaKnown?b.area:null,'m²',b.areaKnown+'/'+b.attempts+' com medidas registradas','Mimaki · área produzida')+
+   vProdMetric('Tinta registrada',b.inkKnown?b.ink:null,'mL',b.inkKnown+'/'+b.attempts+' impressões com tinta informada','Mimaki · tinta registrada')+
+   vProdMetric('Tinta por m²',b.inkAreaKnown&&b.inkArea>0?b.inkForArea/b.inkArea:null,'mL/m²','Somente impressões com tinta e medidas','Mimaki · tinta por m²');
+ }else if(machine==='bambu'){
+  metrics=vProdMetric('Peças boas',b.goodKnown?b.good:null,'un',b.goodKnown+' tentativas com quantidade','Bambu · peças boas')+
+   vProdMetric('Filamento registrado',b.filamentKnown?b.filament:null,'g','Inclui consumo nas falhas','Bambu · filamento registrado')+
+   vProdMetric('Tempo informado',b.timeKnown?b.seconds/3600:null,'horas',b.timeKnown+'/'+b.attempts+' tentativas com tempo','Bambu · horas de impressão')+
+   vProdMetric('Falhas registradas',b.fail,'',b.attempts+' tentativas encerradas','Bambu · falhas');
+ }else{
+  metrics=vProdMetric('Serviços com registro de produção',machine==='laser'?b.attempts:null,'','Etapas confirmadas da máquina',machine==='laser'?'Laser · etapas registradas':null)+
+   vProdMetric('Serviços pela conclusão da OS',b.legacy,'','Não representa a data exata da máquina',machine==='laser'?'Laser · serviços encerrados':null)+
+   vProdMetric('Quantidade registrada',b.goodKnown?b.good:null,'un',b.goodMissing?b.goodMissing+' sem quantidade':'Pelas quantidades disponíveis',null);
+ }
+ const serviceRows=[...b.services.values()].sort((x,y)=>y.records-x.records||x.name.localeCompare(y.name,'pt-BR'));
+ const materialRows=[...b.materials.values()].sort((a,c)=>a.name.localeCompare(c.name,'pt-BR')||a.unit.localeCompare(c.unit));
+ const areas=machine==='mimaki'?'<section class="card card-pad vProdTable"><div class="section-title"><h3>Área das artes por material</h3><span class="sub">Largura × altura × quantidade</span></div>'+([...b.areaByMaterial].map(([name,v])=>'<div class="mini-row"><span>'+safe(name)+'</span><strong>'+safe(vProdFmt(v,'m²'))+'</strong></div>').join('')||'<p class="hintline">Sem medidas registradas para este período.</p>')+'</section>':'';
+ const color=machine==='mimaki'?'<section class="card card-pad vProdTable"><div class="section-title"><h3>Tinta por cor</h3><span class="sub">'+b.colorKnown+'/'+b.inkKnown+' impressões com CMYK completo</span></div><div class="vProdColors">'+[['C','Ciano','#16abc6'],['M','Magenta','#d847a6'],['Y','Amarelo','#e1b721'],['K','Preto','#59647b']].map(([k,n,c])=>'<div><span><i style="background:'+c+'"></i>'+n+'</span><strong>'+safe(vProdFmt(b.colorKnown?b.colors[k]:null,'mL'))+'</strong></div>').join('')+'</div><p class="hintline">O consumo informado pelo RasterLink é uma estimativa de impressão; não inclui necessariamente limpezas, purgas ou o consumo não registrado.</p></section>':'';
+ return '<div class="vProdMetrics">'+metrics+'</div>'+color+areas+'<div class="db-columns"><section class="card card-pad vProdTable"><div class="section-title"><h3>Serviços realizados</h3><span class="sub">Por tipo de serviço</span></div><div class="tablewrap"><table><thead><tr><th>Serviço</th><th>Registros</th><th>Quantidade</th></tr></thead><tbody>'+(serviceRows.map(x=>'<tr><td>'+safe(x.name)+'</td><td>'+x.records+'</td><td>'+safe(x.missing===x.records?'—':dec(x.units,0)+(x.missing?' (parcial)':''))+'</td></tr>').join('')||'<tr><td colspan="3" class="empty">Nenhum registro identificado no período.</td></tr>')+'</tbody></table></div></section><section class="card card-pad vProdTable"><div class="section-title"><h3>Materiais consumidos</h3><span class="sub">Unidades separadas</span></div><div class="tablewrap"><table><thead><tr><th>Material</th><th>Consumo registrado</th></tr></thead><tbody>'+(materialRows.map(x=>'<tr><td>'+safe(x.name)+'</td><td>'+safe(vProdFmt(x.qty,x.unit))+'</td></tr>').join('')||'<tr><td colspan="2" class="empty">Sem consumo de material registrado.</td></tr>')+'</tbody></table></div><p class="hintline">Consumo informado na execução, inclusive quando o desconto de estoque estava pausado. Não mistura metros lineares, m², gramas e unidades.</p></section></div><details class="card card-pad vProdTable"><summary>Ver registros individuais ('+b.records.length+')</summary><div class="tablewrap"><table><thead><tr><th>Data</th><th>OS</th><th>Serviço</th><th>Origem</th><th>Consumo</th></tr></thead><tbody>'+(b.records.slice().sort((a,c)=>c.date.localeCompare(a.date)).map(x=>'<tr><td>'+safe(dateLabel(x.date))+'</td><td>#'+safe(x.number)+'</td><td>'+safe(x.service)+'</td><td>'+safe(x.label)+'<br><small>'+safe(x.source)+'</small></td><td>'+safe(vProdFmt(x.amount,x.unit))+'</td></tr>').join('')||'<tr><td colspan="5" class="empty">Sem registros neste período.</td></tr>')+'</tbody></table></div></details>'+(b.duplicate?'<p class="hintline">Registros repetidos ignorados: '+b.duplicate+'.</p>':'')+(machine==='laser'?'<p class="hintline">Apenas serviços com identificação explícita de laser/gravação foram relacionados. Quando não há etapa de máquina, usamos a conclusão da OS como referência separada. Copos sem indicação do processo não são atribuídos automaticamente.</p>':machine==='other'?'<p class="hintline">OS concluídas que não têm registro de Mimaki/Bambu ou identificação explícita de laser. Não atribuímos uma máquina por suposição.</p>':'');
+}
+function vProdPanel(range){
+ const data=vProdStats(range);const labels={mimaki:'Impressões: '+data.mimaki.attempts,bambu:'Tentativas: '+data.bambu.attempts,laser:'Registros: '+(data.laser.attempts+data.laser.legacy),other:'Serviços: '+data.other.legacy};
+ return '<section id="vProdPanel"><div class="section-title"><h3>Produção por máquina</h3><span class="sub">'+safe(range.label||dateLabel(range.from)+' a '+dateLabel(range.to))+'</span></div><p class="hintline">Dados de produção confirmada; o período segue as datas do registro de execução. Escolha uma máquina para ver o detalhe.</p><div class="vProdPicker" role="tablist" aria-label="Máquina">'+Object.entries(vProdMachines).map(([key,name])=>'<button type="button" role="tab" aria-selected="'+(vProdSelected===key)+'" class="vProdPick '+(vProdSelected===key?'active':'')+'" data-vprod-machine="'+key+'"><strong>'+safe(name)+'</strong><span>'+safe(labels[key])+'</span></button>').join('')+'</div><div id="vProdDetail" role="tabpanel">'+vProdDetail(vProdSelected,data)+'</div></section>';
+}
+function dashboardProduction(t){return vProdPanel(dashRange())+'<details class="card card-pad vProdOld"><summary>Ver indicadores gerais e relatórios anteriores</summary><div class="vProdOldContent">'+dashboardProductionLegacy(t)+'</div></details>';}
+document.addEventListener('click',e=>{
+ const b=e.target.closest?.('[data-vprod-machine]');if(b){const key=b.dataset.vprodMachine;if(!vProdMachines[key])return;e.preventDefault();e.stopPropagation();vProdSelected=key;const panel=$('#vProdPanel');if(panel){panel.querySelectorAll('[data-vprod-machine]').forEach(x=>{const a=x===b;x.classList.toggle('active',a);x.setAttribute('aria-selected',String(a))});$('#vProdDetail').innerHTML=vProdDetail(key,vProdStats(dashRange()));}return;}
+ const launch=e.target.closest?.('[data-vprod-open]');if(launch){e.preventDefault();e.stopPropagation();v20nState.advanced=true;dashState.tab='producao';dashState.mode='month';dashState.month=v20nState.selected;render();setTimeout(()=>$('#vProdPanel')?.scrollIntoView({block:'start',behavior:'smooth'}),30);}
+},true);
+
 function dashMaterialGroups(t){const map=new Map();for(const p of t.purchases){const mat=db.materials.find(m=>m.id===p.materialId),key=p.materialId||'__sem_id__',name=mat?.name||p.materialName||'Material não cadastrado',unit=mat?.unit||p.unit||'';let a=map.get(key);if(!a){a={id:key,name,unit,count:0,qty:0,spent:0,purchases:[]};map.set(key,a)}a.count++;a.qty+=num(p.qty);a.spent+=totalPurchase(p);a.purchases.push(p)}return [...map.values()]}
 function dashPurchaseTimeline(r){
  const buckets=dashBuckets(r),max=Math.max(1,...buckets.map(x=>x.purchaseTotal));
@@ -2518,7 +2644,7 @@ function dashOverviewTiles(t){
  return `<section class="card card-pad test-overview"><div class="section-title"><h3>Visão rápida · financeiro, produção e materiais</h3><span class="sub">Clique em um gráfico para abrir os registros</span></div><div class="test-overview-grid">${data.map(([name,val,dest,statuses])=>`<button class="test-overview-item" type="button" data-action="dash-drill" data-page="${dest}" data-statuses="${statuses}"><span>${safe(name)}</span><strong>${val}</strong><div class="test-bar"><i style="width:${Math.round(100*val/max)}%"></i></div></button>`).join('')}</div><div class="test-numbers"><span>Faturamento: <strong>${brl(t.gross)}</strong></span><span>Gastos: <strong>${brl(t.costTotal)}</strong></span><span>Recebido líquido: <strong>${brl(t.net)}</strong></span></div></section>`;
 }
 function dashboardLegacy(){const r=dashRange(),t=dashTotals(r);
- return `${heading('Visão geral','Finanças, produção e compras em um só lugar, sem misturar os indicadores.')}${demoBanner()}${v20GlobalReceivable()}${dashOverviewTiles(t)}<section class="db-toolbar card card-pad"><div class="db-tabs" role="tablist" aria-label="Áreas do Dashboard">${[['financeiro','Financeiro'],['producao','Produção'],['compras','Compras e materiais']].map(([id,label])=>`<button type="button" role="tab" aria-selected="${dashState.tab===id}" class="db-tab ${dashState.tab===id?'active':''}" data-dash-tab="${id}">${label}</button>`).join('')}</div><div class="db-filters"><label>Visualizar período<select class="select" id="dashMode"><option value="six" ${dashState.mode==='six'?'selected':''}>Últimos 6 meses</option><option value="twelve" ${dashState.mode==='twelve'?'selected':''}>Últimos 12 meses</option><option value="two" ${dashState.mode==='two'?'selected':''}>Últimos 2 anos</option><option value="five" ${dashState.mode==='five'?'selected':''}>Últimos 5 anos</option><option value="all" ${dashState.mode==='all'?'selected':''}>Desde o início</option><option value="month" ${dashState.mode==='month'?'selected':''}>Mês específico</option><option value="year" ${dashState.mode==='year'?'selected':''}>Ano específico</option><option value="custom" ${dashState.mode==='custom'?'selected':''}>Período personalizado</option></select></label>${dashState.mode==='month'?`<label>Selecione o mês<input type="month" class="input" id="dashMonth" value="${safe(dashState.month)}"></label>`:''}${dashState.mode==='year'?`<label>Selecione o ano<select class="select" id="dashYear">${dashYearChoices().map(y=>`<option value="${y}" ${dashState.year===y?'selected':''}>${y}</option>`).join('')}</select></label>`:''}${dashState.mode==='custom'?`<label>De<input type="date" class="input" id="dashFrom" value="${safe(dashState.from)}"></label><label>Até<input type="date" class="input" id="dashTo" value="${safe(dashState.to)}"></label>`:''}${dashState.mode!=='month'?`<label>Agrupar gráficos<select class="select" id="dashChartGroup"><option value="auto" ${dashState.chartGroup==='auto'?'selected':''}>Automático</option><option value="month" ${dashState.chartGroup==='month'?'selected':''}>Por mês</option><option value="year" ${dashState.chartGroup==='year'?'selected':''}>Por ano</option></select></label>`:''}</div><p class="db-period-note">Exibindo: <strong>${safe(r.label)}</strong> · as três abas e seus gráficos acompanham o mesmo período.</p></section><div role="tabpanel" class="db-view">${dashState.mode==='month'?`<div class="db2-month-callout"><div><div class="db2-month-tag">✦ Visão detalhada do mês</div><h3>${safe(r.label)}</h3><p>Gráficos divididos por semanas para você acompanhar a evolução real do mês.</p></div><div class="db2-month-pills"><span class="db2-month-pill"><strong>${t.orders.length}</strong> OS abertas</span><span class="db2-month-pill"><strong>${brl(t.received)}</strong> recebido</span><span class="db2-month-pill"><strong>${brl(t.costTotal)}</strong> gastos</span></div></div>`:''}${dashState.tab==='financeiro'?dashboardFinance(t,r):dashState.tab==='producao'?dashboardProduction(t):dashboardPurchases(t,r)}</div>`;
+ return `${heading('Visão geral','Finanças, produção e compras em um só lugar, sem misturar os indicadores.')}${demoBanner()}${dashState.tab==='producao'?'':v20GlobalReceivable()+dashOverviewTiles(t)}<section class="db-toolbar card card-pad"><div class="db-tabs" role="tablist" aria-label="Áreas do Dashboard">${[['financeiro','Financeiro'],['producao','Produção'],['compras','Compras e materiais']].map(([id,label])=>`<button type="button" role="tab" aria-selected="${dashState.tab===id}" class="db-tab ${dashState.tab===id?'active':''}" data-dash-tab="${id}">${label}</button>`).join('')}</div><div class="db-filters"><label>Visualizar período<select class="select" id="dashMode"><option value="six" ${dashState.mode==='six'?'selected':''}>Últimos 6 meses</option><option value="twelve" ${dashState.mode==='twelve'?'selected':''}>Últimos 12 meses</option><option value="two" ${dashState.mode==='two'?'selected':''}>Últimos 2 anos</option><option value="five" ${dashState.mode==='five'?'selected':''}>Últimos 5 anos</option><option value="all" ${dashState.mode==='all'?'selected':''}>Desde o início</option><option value="month" ${dashState.mode==='month'?'selected':''}>Mês específico</option><option value="year" ${dashState.mode==='year'?'selected':''}>Ano específico</option><option value="custom" ${dashState.mode==='custom'?'selected':''}>Período personalizado</option></select></label>${dashState.mode==='month'?`<label>Selecione o mês<input type="month" class="input" id="dashMonth" value="${safe(dashState.month)}"></label>`:''}${dashState.mode==='year'?`<label>Selecione o ano<select class="select" id="dashYear">${dashYearChoices().map(y=>`<option value="${y}" ${dashState.year===y?'selected':''}>${y}</option>`).join('')}</select></label>`:''}${dashState.mode==='custom'?`<label>De<input type="date" class="input" id="dashFrom" value="${safe(dashState.from)}"></label><label>Até<input type="date" class="input" id="dashTo" value="${safe(dashState.to)}"></label>`:''}${dashState.mode!=='month'?`<label>Agrupar gráficos<select class="select" id="dashChartGroup"><option value="auto" ${dashState.chartGroup==='auto'?'selected':''}>Automático</option><option value="month" ${dashState.chartGroup==='month'?'selected':''}>Por mês</option><option value="year" ${dashState.chartGroup==='year'?'selected':''}>Por ano</option></select></label>`:''}</div><p class="db-period-note">Exibindo: <strong>${safe(r.label)}</strong> · as três abas e seus gráficos acompanham o mesmo período.</p></section><div role="tabpanel" class="db-view">${dashState.mode==='month'&&dashState.tab!=='producao'?`<div class="db2-month-callout"><div><div class="db2-month-tag">✦ Visão detalhada do mês</div><h3>${safe(r.label)}</h3><p>Gráficos divididos por semanas para você acompanhar a evolução real do mês.</p></div><div class="db2-month-pills"><span class="db2-month-pill"><strong>${t.orders.length}</strong> OS abertas</span><span class="db2-month-pill"><strong>${brl(t.received)}</strong> recebido</span><span class="db2-month-pill"><strong>${brl(t.costTotal)}</strong> gastos</span></div></div>`:''}${dashState.tab==='financeiro'?dashboardFinance(t,r):dashState.tab==='producao'?dashboardProduction(t):dashboardPurchases(t,r)}</div>`;
 }
 
 // Novo painel: barras clicáveis e detalhes por mês; métricas separadas por data de pedido e recebimento.
@@ -2595,7 +2721,7 @@ function v20nDashboard(){
  <div class="v20n-panels" style="margin-top:12px"><section class="v20n-panel"><div class="v20n-panel-head"><h3>Recebimentos por forma</h3><strong>${brl(current.net)} líquido</strong></div>${v20nBars(selected.methods.map(x=>[x.method,x.net]),'green')}<p class="v20n-sub">Valor líquido já descontadas as taxas de cartão.</p></section><section class="v20n-panel"><h3>O que ainda falta receber</h3>${v20GlobalReceivable()}<p class="v20n-sub">Pendências de todos os meses, sem depender da barra selecionada.</p></section><section class="v20n-panel"><h3>Como entender este mês</h3><p class="v20n-sub" style="font-size:13px">Você pode ter <b>recebimentos de serviços antigos</b> mesmo quando não cadastrou novos pedidos. Por isso, o painel separa a data da OS e a data de entrada do dinheiro.</p><p class="v20n-sub">*Resultado de caixa é <b>estimativo</b>: as saídas usam a data de lançamento de despesas/compras marcadas como pagas, porque o cadastro atual não guarda a data exata da quitação. Não é lucro contábil.</p></section></div>
  ${v32MonthlyClientsPanel(selected)}
  <div class="v20n-bottomrow"><span class="v20n-sub">Demonstração local sem Firebase. Selecione uma barra para ver os detalhes.</span></div>
- <div class="v20n-advanced"><button type="button" class="v20n-pick" data-v20n-advanced aria-expanded="${v20nState.advanced}">${v20nState.advanced?'▾ Ocultar':'▸ Abrir'} relatórios avançados da V20</button>${v20nState.advanced?`<div style="padding-top:12px">${dashboardLegacy()}</div>`:''}</div>`;
+ <div class="v20n-advanced"><button type="button" class="v20n-pick vProdQuick" data-vprod-open>🏭 Produção por máquina</button><button type="button" class="v20n-pick" data-v20n-advanced aria-expanded="${v20nState.advanced}">${v20nState.advanced?'▾ Ocultar':'▸ Abrir'} relatórios avançados da V20</button>${v20nState.advanced?`<div style="padding-top:12px">${dashboardLegacy()}</div>`:''}</div>`;
 }
 function dashboard(){return v20nDashboard();}
 // Histórico dos indicadores: somente leitura, sem gravar alterações.
@@ -2610,6 +2736,16 @@ const vHistDurations=r=>vHistComplete(r).filter(o=>validISO(o.date)&&dateUTC(o.c
 const vHistPaidPurchases=t=>sum(t.purchases.filter(p=>p.paid),totalPurchase);
 const vHistCohort='Os dados anteriores agrupam as OS ou compras pela data de cadastro, usando a situação atual de cada registro. Não são fotografias do saldo ou estado naquela data.';
 const vHistAdvanced={
+ 'Mimaki · impressões concluídas':{get:(t,r)=>vProdStats(r).mimaki.attempts,unit:'count',dir:0},
+ 'Mimaki · área produzida':{get:(t,r)=>{const b=vProdStats(r).mimaki;return b.areaKnown?b.area:null},unit:'m²',dir:0},
+ 'Mimaki · tinta registrada':{get:(t,r)=>{const b=vProdStats(r).mimaki;return b.inkKnown?b.ink:null},unit:'mL',dir:0,note:'Soma apenas impressões confirmadas com consumo informado; não representa limpezas e registros ausentes.'},
+ 'Mimaki · tinta por m²':{get:(t,r)=>{const b=vProdStats(r).mimaki;return b.inkAreaKnown&&b.inkArea>0?b.inkForArea/b.inkArea:null},unit:'mL/m²',dir:0,note:'Somente impressões com tinta e área. Coberturas de cor e perfis podem variar.'},
+ 'Bambu · peças boas':{get:(t,r)=>{const b=vProdStats(r).bambu;return b.goodKnown?b.good:null},unit:'count',dir:1},
+ 'Bambu · filamento registrado':{get:(t,r)=>{const b=vProdStats(r).bambu;return b.filamentKnown?b.filament:null},unit:'g',dir:0,note:'Inclui consumo das tentativas com falha.'},
+ 'Bambu · horas de impressão':{get:(t,r)=>{const b=vProdStats(r).bambu;return b.timeKnown?b.seconds/3600:null},unit:'horas',dir:0},
+ 'Bambu · falhas':{get:(t,r)=>vProdStats(r).bambu.fail,unit:'count',dir:-1},
+ 'Laser · etapas registradas':{get:(t,r)=>vProdStats(r).laser.attempts,unit:'count',dir:0},
+ 'Laser · serviços encerrados':{get:(t,r)=>vProdStats(r).laser.legacy,unit:'count',dir:0,note:'Usa conclusão da OS como referência, não a data exata de execução do laser.'},
  'Faturamento bruto':{get:t=>t.gross,dir:1},
  'Gastos registrados':{get:t=>t.costTotal,dir:-1},
  'Resultado bruto estimado':{get:t=>t.result,dir:1,note:'Faturamento menos compras e despesas registradas; não é lucro contábil.'},
@@ -2642,7 +2778,7 @@ const vHistAdvanced={
 function vHistButton(label,scope){const map=scope==='main'?vHistMain:vHistAdvanced;if(!map[label])return '';
  return '<button class="vHist-button" type="button" data-vhist="'+safe(label)+'" data-vhist-scope="'+scope+'" title="Ver histórico de '+safe(label)+'" aria-label="Ver histórico de '+safe(label)+'"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M4 19h16M6 16v-5M12 16V7M18 16V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>';
 }
-function vHistFmt(v,unit){if(v===null||!Number.isFinite(v))return '—';return unit==='count'?String(Math.round(v)):unit==='days'?dec(v,1)+' dias':unit==='%'?dec(v,1)+'%':brl(v);}
+function vHistFmt(v,unit){if(v===null||!Number.isFinite(v))return '—';return unit==='count'?String(Math.round(v)):unit==='days'?dec(v,1)+' dias':unit==='%'?dec(v,1)+'%':unit?dec(v,unit==='horas'?2:3)+' '+unit:brl(v);}
 function vHistMonthKey(base,offset){const [y,m]=base.split('-').map(Number),d=new Date(y,m-1+offset,1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
 function vHistMonths(end,count){const rows=[];for(let i=count-1;i>=0;i--){const k=vHistMonthKey(end,-i);rows.push({...v20nRange(k),key:k,label:mName(k+'-01')});}return rows;}
 function vHistMeasure(def,scope,r){const value=scope==='main'?def.get(v20nStats(r.from.slice(0,7),r),r):def.get(dashTotals(r),r);return value!==null&&Number.isFinite(value)?value:null;}
@@ -2664,14 +2800,14 @@ function vHistGraph(rows,def){
  const low=Math.min(0,...values),high=Math.max(0,...values)||(!low?1:0),span=high-low||1,plot=H-top-bottom;
  const X=i=>left+(W-left-right)*(rows.length===1?.5:i/(rows.length-1)),Y=v=>top+(high-v)/span*plot;
  let lines='',segments=[],segment=[];
- for(let i=0;i<=4;i++){const v=high-(high-low||1)*i/4,y=top+plot*i/4;lines+='<line x1="'+left+'" x2="'+(W-right)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/><text x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end" fill="var(--muted)" font-size="11">'+safe(vHistFmt(v,def.unit).replace('R$ ','').replace(',00',''))+'</text>';}
+ for(let i=0;i<=4;i++){const v=high-(high-low||1)*i/4,y=top+plot*i/4;lines+='<line x1="'+left+'" x2="'+(W-right)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/><text x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end" fill="var(--muted)" font-size="11">'+safe(def.unit?vHistFmt(v,def.unit):vHistFmt(v,def.unit).replace('R$ ','').replace(/,00$/,''))+'</text>';}
  const zero=Y(0);lines+='<line x1="'+left+'" x2="'+(W-right)+'" y1="'+zero+'" y2="'+zero+'" stroke="var(--muted)" opacity=".45"/>';
  rows.forEach((r,i)=>{const x=X(i);
   if(r.value===null){if(segment.length)segments.push(segment);segment=[];}else segment.push([x,Y(r.value)]);
   lines+='<text x="'+x+'" y="'+(H-18)+'" fill="var(--muted)" text-anchor="middle" font-size="11">'+safe(r.label)+'</text>';
  });if(segment.length)segments.push(segment);
  for(const seg of segments)lines+='<polyline points="'+seg.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>';
- rows.forEach((r,i)=>{if(r.value===null)return;const x=X(i),y=Y(r.value);lines+='<g><title>'+safe(r.label+': '+vHistFmt(r.value,def.unit))+'</title><circle cx="'+x+'" cy="'+y+'" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="1.5"/>'+(rows.length<=12?'<text x="'+x+'" y="'+(y-10)+'" text-anchor="'+(i===0?'start':i===rows.length-1?'end':'middle')+'" font-size="10" font-weight="700" fill="var(--accent)">'+safe(vHistFmt(r.value,def.unit).replace(',00',''))+'</text>':'')+'</g>'});
+ rows.forEach((r,i)=>{if(r.value===null)return;const x=X(i),y=Y(r.value);lines+='<g><title>'+safe(r.label+': '+vHistFmt(r.value,def.unit))+'</title><circle cx="'+x+'" cy="'+y+'" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="1.5"/>'+(rows.length<=12?'<text x="'+x+'" y="'+(y-10)+'" text-anchor="'+(i===0?'start':i===rows.length-1?'end':'middle')+'" font-size="10" font-weight="700" fill="var(--accent)">'+safe(def.unit?vHistFmt(r.value,def.unit):vHistFmt(r.value,def.unit).replace(/,00$/,''))+'</text>':'')+'</g>'});
  return '<div class="vHist-scroll"><svg role="img" aria-label="Evolução por período" viewBox="0 0 '+W+' '+H+'" style="width:100%;min-width:'+W+'px;height:auto;display:block">'+lines+'</svg></div><div class="vHist-values">'+rows.map(r=>'<div><small>'+safe(r.label)+'</small><strong>'+safe(vHistFmt(r.value,def.unit))+'</strong></div>').join('')+'</div>';
 }
 function vHistOpen(button){
@@ -5052,7 +5188,7 @@ function p3Commit(o,i,rows,kind,time,method,note,readReview=false,plateId='',goo
     db.movements.push({id:rand(),materialId:m.id,kind:'out',qty:line.qty,unit:'g',date:today(),reason});
    }else addMovement(m,'out',line.qty,reason);
   }else if(lines.length)v18FlagStock(o,i.id,label,lines);
-  db.productionLogs.push({id:jobId||rand(),orderId:o.id,itemId:i.id,orderNumber:o.number,client:o.client||'',...(plate?{plateId,goodPieces:good}:{}),stageId:failed?'bambu-fail':'bambu-ok',stageName:label,at:new Date().toISOString(),duration:time,method,note,lines});
+  db.productionLogs.push({id:jobId||rand(),orderId:o.id,itemId:i.id,orderNumber:o.number,client:o.client||'',...(plate?{plateId,goodPieces:good}:{}),stageId:failed?'bambu-fail':'bambu-ok',stageName:label,serviceName:i.service,at:new Date().toISOString(),duration:time,method,note,lines});
  }
  if(plate){
   if(start){plate.state='printing';plate.startedAt=new Date().toISOString();}
@@ -6619,7 +6755,7 @@ function v13SavePrint(mode){const p=v13PrintValues();if(!p)return;if(mode==='con
   }
   if(!v18StockEnabled())v18FlagStock(p.o,p.i.id,'Impressão Mimaki',p.mat?[{materialId:p.mat.id,materialName:p.mat.name,qty:stored.realAmount,unit:p.mat.unit}]:[]);
    p.f.printConfirmed=true;p.f.printConfirmedAt=new Date().toISOString();p.o.materialApplied=true;
-  db.productionLogs.push({id:rand(),runId:'v13-'+p.o.id+'-'+p.i.id,orderId:p.o.id,itemId:p.i.id,stageId:'v13-print',stageName:'Impressão Mimaki',at:new Date().toISOString(),inkMl:stored.inkMl,inkCMYK:stored.inkCMYK,lines:!p.mat?[]:[{materialId:p.mat.id,materialName:p.mat.name,qty:stored.realAmount,unit:p.mat.unit,primary:true,lotId:stored.lotId,origin:p.origin,withoutStockDebit:!v18StockEnabled()||p.origin==='avulso'}],origin:p.origin});
+  db.productionLogs.push({id:rand(),runId:'v13-'+p.o.id+'-'+p.i.id,orderId:p.o.id,itemId:p.i.id,stageId:'v13-print',stageName:'Impressão Mimaki',at:new Date().toISOString(),printedQuantity:stored.quantity,printedAreaM2:stored.widthCm*stored.heightCm*stored.quantity/10000,serviceName:p.i.service,inkMl:stored.inkMl,inkCMYK:stored.inkCMYK,lines:!p.mat?[]:[{materialId:p.mat.id,materialName:p.mat.name,qty:stored.realAmount,unit:p.mat.unit,primary:true,lotId:stored.lotId,origin:p.origin,withoutStockDebit:!v18StockEnabled()||p.origin==='avulso'}],origin:p.origin});
   p.i.status=v20NeedsFinish(p.i)?'Aguardando acabamento':'Pronto';p.o.status=v21GuidedOrderStatus(p.o);if(previousStatus!==p.o.status)p.o.statusChangedAt=today();
  }
  p.f.print=stored;p.i.widthCm=p.w;p.i.heightCm=p.h;p.i.quantity=p.q;p.i.materialOrigin=p.origin;p.i.productionMaterialType=p.mat?.name||'';
