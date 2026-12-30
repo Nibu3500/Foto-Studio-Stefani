@@ -660,6 +660,8 @@ dialog.p3preview{padding:0;border:0;border-radius:20px;max-height:92dvh;width:mi
 
 #vProdPanel{scroll-margin-top:145px}
 
+
+.vInkForecast{margin:12px 0;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:var(--accent-soft);color:var(--ink);display:grid;gap:6px}.vInkForecast small{font-size:12px;color:var(--muted);display:block;line-height:1.45}.vInkForecastLine{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.vInkForecastLine strong{font-size:22px;color:var(--accent)}.vInkForecastLine span{font-size:12px;color:var(--muted)}
 </style>
 
 <style>
@@ -6549,10 +6551,37 @@ async function vInkRead(file){
   const result=vInkChoose(texts);
   if(!result){status.textContent='Não consegui conferir as quatro cores e o total. Nenhum campo alterado. Cole somente a área Consumo de tinta ou preencha manualmente.';return;}
   v14CMYK.forEach((ch,j)=>{fields[j].value=result[ch].toFixed(3);});fields[4].value=result.total.toFixed(3);
-  status.textContent='Leitura conferida: '+dec(result.total,3)+' mL. Confira os valores das quatro cores antes de salvar.';
+  status.textContent='Leitura conferida: '+dec(result.total,3)+' mL. Confira os valores das quatro cores antes de salvar.';vInkForecastRender();
  }catch{if(box.isConnected)status.textContent='Não foi possível ler a imagem. Tente colar o print novamente ou preencha manualmente.'}
  finally{clearTimeout(timer);observer?.disconnect();if(receive)window.removeEventListener('message',receive);frame?.remove();if(url)URL.revokeObjectURL(url);box.dataset.busy='0';}
 }
+// Previsão informativa, calculada a partir dos consumos e áreas confirmados.
+let vInkForecastBase=null;
+function vInkForecastReference(){
+ const now=today(),r={from:addUTC(now,-89),to:now},b=vProdStats(r).mimaki;
+ if(!b.inkAreaKnown||!Number.isFinite(b.inkArea)||b.inkArea<=0||!Number.isFinite(b.inkForArea)||b.inkForArea<=0)return null;
+ return {rate:b.inkForArea/b.inkArea,area:b.inkArea,n:b.inkAreaKnown,from:r.from,to:r.to};
+}
+function vInkForecastCalc(base,w,h,q){
+ if(!base||!Number.isFinite(base.rate)||base.rate<0||!Number.isFinite(w)||!Number.isFinite(h)||!Number.isSafeInteger(q)||w<=0||h<=0||q<=0)return null;
+ return {area:w*h*q/10000,ml:w*h*q/10000*base.rate};
+}
+function vInkForecastRender(){
+ const box=$('#vInkForecast');if(!box)return;
+ const w=Number($('#v13W')?.value),h=Number($('#v13H')?.value),q=Number($('#v13Q')?.value),base=vInkForecastBase,res=vInkForecastCalc(base,w,h,q);
+ if(!base){box.innerHTML='<strong>Consumo previsto · sem referência</strong><small>Registre tinta e medidas em uma impressão concluída para gerar a média. Não usamos uma estimativa inventada.</small>';return;}
+ const info=dec(base.rate,3)+' mL/m² · '+base.n+' impressão(ões) com tinta e medidas nos últimos 90 dias'+(base.n<3?' · amostra inicial':'');
+ if(!res){box.innerHTML='<strong>Consumo previsto · informe as medidas</strong><small>'+safe(info)+'</small>';return;}
+ const raw=$('#v14InkTotal')?.value?.trim()||'',actual=raw===''?null:vProdNumber(raw);
+ const diff=actual===null?null:actual-res.ml;
+ box.innerHTML='<div class="vInkForecastLine"><small>Consumo previsto</small><strong>'+safe(dec(res.ml,3))+' mL</strong><span>'+safe(dec(res.area,3))+' m² de arte</span></div><small>'+safe(info)+'</small>'+(diff===null?'':'<small>Informado: '+safe(dec(actual,3))+' mL · diferença: '+safe((diff>0?'+':'')+dec(diff,3))+' mL.</small>')+'<small>Estimativa baseada no histórico, não é uma medição por cor nem uma baixa automática.</small>';
+}
+function vInkForecastInit(){
+ vInkForecastBase=vInkForecastReference();
+ ['v13W','v13H','v13Q','v14InkTotal',...v14CMYK.map(ch=>'v14Ink'+ch)].forEach(id=>$('#'+id)?.addEventListener('input',vInkForecastRender));
+ vInkForecastRender();
+}
+
 function vInkInit(){
  const box=$('#vInkPaste'),input=$('#vInkFile'),button=$('#vInkChoose');if(!box||!input||!button)return;
  button.onclick=()=>input.click();input.onchange=()=>{const file=input.files?.[0];input.value='';if(file)vInkRead(file);};
@@ -6690,7 +6719,7 @@ function v13ProductionPage(){const c=v13Current();if(!c)return heading('Produç�
  <section class="v13-box"><div class="v14-titleline"><h3>Prévia da bobina e da arte</h3><button type="button" class="button soft small" id="v14AutoArrange" ${locked?'disabled':''}>Organizar automaticamente</button></div><p class="v13-help">Visualização proporcional às medidas. Para até 150 peças, arraste as artes para posicionar; acima disso, a prévia mostra uma amostra e calcula o consumo para a quantidade inteira. A margem entre fileiras e a sobra extra de 15 cm (editável) entram no consumo; a prévia não reproduz a arte real.</p><div class="v13-machine" id="v13Plot"></div><p class="v14-layout-label" id="v14LayoutLabel"></p><div class="v13-metrics"><div class="v13-metric"><span>Avanço estimado na bobina</span><strong id="v13Linear">—</strong></div><div class="v13-metric"><span>Consumo estimado do material</span><strong id="v13Estimate">—</strong></div></div><div id="v13PrintWarning" class="v13-warning" style="margin-top:11px"></div></section>
  <section class="v13-box"><h3>Medidas e orientação · editáveis</h3><div class="v13-form"><label>Largura (cm)<input id="v13W" type="number" class="input" step="0.1" min="0.1" value="${p.widthCm??i.widthCm??''}" ${locked?'disabled':''}></label><label>Altura (cm)<input id="v13H" type="number" class="input" step="0.1" min="0.1" value="${p.heightCm??i.heightCm??''}" ${locked?'disabled':''}></label><label>Quantidade<input id="v13Q" class="input" type="number" min="1" step="1" value="${p.quantity??i.quantity??1}" ${locked?'disabled':''}></label><label>Margem entre fileiras (cm)<input id="v13Margin" class="input" type="number" min="0" step="0.1" value="${p.marginCm??0}" ${locked?'disabled':''}></label><label>Sobra para corte / avanço extra (cm)<input id="v15CutExtra" class="input" type="number" min="0" step="0.1" value="${p.cutExtraCm??(locked?0:15)}" ${locked?'disabled':''}></label><label>Orientação<select id="v13Orientation" class="select" ${locked?'disabled':''}><option value="normal" ${p.orientation!=='rotated'?'selected':''}>Normal</option><option value="rotated" ${p.orientation==='rotated'?'selected':''}>Girar 90°</option></select></label></div></section></div>
  <div class="v13-stack"><section class="v13-box"><h3>Material usado na impressão</h3><div class="v13-form"><label class="v13-full">Pesquisar material principal<input class="input" id="v14MaterialSearch" type="search" placeholder="Digite lona, vinil, adesivo..." autocomplete="off" ${locked?'disabled':''}></label><div class="v13-full"><small id="v14SearchInfo" class="v13-help"></small></div><div class="v15-inline-material v13-full"><label>Material principal<select class="select" id="v13Mat" ${locked?'disabled':''}>${v13MainMaterialOptions(material)}</select></label><label class="v15-scrap"><input id="v15Scrap" type="checkbox" ${p.origin==='avulso'?'checked':''} ${locked?'disabled':''}> ♻ Usar retalho</label></div><label>Bobina / lote físico<select id="v13Lot" class="select" ${locked?'disabled':''}></select></label><button type="button" id="v21ChoosePrintLot" class="button small soft" ${locked?'disabled':''}>↪ Abrir / trocar bobina</button><label>Largura do material / retalho (cm)<input id="v13BobWidth" type="number" class="input" min="0.1" step="0.1" value="${p.bobWidthCm??db.materials.find(m=>m.id===material)?.initialWidthCm??''}" ${locked?'disabled':''}></label></div><p class="v15-auto-note" id="v15AutoNote"></p><button type="button" class="button soft small v15-optimize" id="v15Optimize" ${locked?'disabled':''}>✨ Escolher bobina e orientação econômica</button><div class="v14-stock" id="v14StockInfo"></div><div class="v13-form"><label class="v13-full">Consumo real (<span id="v14RealUnit">${safe(db.materials.find(m=>m.id===material)?.unit==='rolo'?'m lineares':db.materials.find(m=>m.id===material)?.unit||'unidade')}</span>)<input id="v13Real" class="input" min="0" step="0.0001" type="number" value="${p.realAmount??''}" ${locked?'disabled':''}></label></div><p class="v13-help">A estimativa usa as dimensões da bobina e a disposição das peças. O consumo real pode ser ajustado e não será sobrescrito automaticamente depois de uma edição manual.</p></section>
- <section class="v13-box"><h3>Tinta utilizada · opcional</h3><p class="v13-help">Consumo do RasterLink em cc (1 cc = 1 mL). Confira os valores antes de salvar; é possível corrigir manualmente. Nenhuma tinta será descontada automaticamente.</p>${!locked?'<div class="vInkPaste" id="vInkPaste"><strong>Colar print do RasterLink</strong><p>Use Ctrl+V ou selecione a imagem da seção Consumo de tinta com Ciano, Magenta, Amarelo, Preto e Total.</p><button type="button" id="vInkChoose" class="button soft small">Selecionar imagem</button><input type="file" accept="image/*" id="vInkFile" hidden><p class="vInkStatus" id="vInkStatus" role="status" aria-live="polite">A imagem serve apenas para leitura; não será salva.</p></div>':''}<div class="v14-ink-grid">${v14CMYK.map(ch=>`<label>${ch}<input id="v14Ink${ch}" type="number" step="0.001" min="0" class="input" placeholder="0" value="${ink[ch]??''}" ${locked?'disabled':''}></label>`).join('')}</div><label class="v14-ink-total">Total (mL)<input type="number" id="v14InkTotal" class="input" min="0" step="0.001" placeholder="Opcional" value="${p.inkMl??''}" ${locked?'disabled':''}></label></section>
+ <section class="v13-box"><h3>Tinta utilizada · opcional</h3><p class="v13-help">Consumo do RasterLink em cc (1 cc = 1 mL). Confira os valores antes de salvar; é possível corrigir manualmente. Nenhuma tinta será descontada automaticamente.</p><div class="vInkForecast" id="vInkForecast" role="status" aria-live="polite"></div>${!locked?'<div class="vInkPaste" id="vInkPaste"><strong>Colar print do RasterLink</strong><p>Use Ctrl+V ou selecione a imagem da seção Consumo de tinta com Ciano, Magenta, Amarelo, Preto e Total.</p><button type="button" id="vInkChoose" class="button soft small">Selecionar imagem</button><input type="file" accept="image/*" id="vInkFile" hidden><p class="vInkStatus" id="vInkStatus" role="status" aria-live="polite">A imagem serve apenas para leitura; não será salva.</p></div>':''}<div class="v14-ink-grid">${v14CMYK.map(ch=>`<label>${ch}<input id="v14Ink${ch}" type="number" step="0.001" min="0" class="input" placeholder="0" value="${ink[ch]??''}" ${locked?'disabled':''}></label>`).join('')}</div><label class="v14-ink-total">Total (mL)<input type="number" id="v14InkTotal" class="input" min="0" step="0.001" placeholder="Opcional" value="${p.inkMl??''}" ${locked?'disabled':''}></label></section>
  <section class="v13-box"><h3>Continuar o trabalho</h3><p class="v13-help">${starting?'Confira os dados: salve e saia, ou conclua a impressão para avançar.':(v20NeedsFinish(i)?'Confirme o consumo de impressão e siga para o acabamento. A confirmação não será repetida.':'Confirme a impressão; sem acabamento, o serviço ficará pronto para retirada. A confirmação não será repetida.')}</p><div class="v13-actions">${!locked?`<button type="button" class="button soft" data-action="v13-save-print">Salvar e manter em produção</button><button type="button" class="button primary" data-action="v13-confirm-print">${v20NeedsFinish(i)?'Concluir produção e ir para acabamento':'Concluir produção e enviar para retirada'}</button><button type="button" class="button" data-action="v21-cancel-guided">Cancelar</button>`:`<button type="button" class="button primary" data-action="v13-open-finish" ${v20NeedsFinish(i)?'':'disabled'}>${v20NeedsFinish(i)?'Abrir acabamento →':'Impressão já confirmada ✓'}</button>`}${locked?'<button class="button" type="button" data-go="os">← Voltar às OS</button>':''}</div></section></div></div>`;
 }
 function v13InitPrint(){if(page!=='v13print'||!$('#v13Plot'))return;
@@ -6719,7 +6748,7 @@ function v13InitPrint(){if(page!=='v13print'||!$('#v13Plot'))return;
  vInkInit();
  $('#v14AutoArrange')?.addEventListener('click',v14AutoArrange);
  $('#v15Optimize')?.addEventListener('click',v15Optimize);
- v13ManualPrint=p.realAmount!==undefined&&p.realAmount!==null;v20RestoreScreenDraft('print');v13PrintPreview();
+ v13ManualPrint=p.realAmount!==undefined&&p.realAmount!==null;v20RestoreScreenDraft('print');v13PrintPreview();vInkForecastInit();
 }
 function v13SavePrint(mode){const p=v13PrintValues();if(!p)return;if(mode==='confirm'&&p.f.printConfirmed){notify('Impressão já confirmada. Consulte o registro para evitar baixa duplicada.');return;}const previousStatus=p.o.status;const valid=[p.w,p.h,p.q].every(x=>Number.isFinite(x)&&x>0)&&Number.isSafeInteger(p.q)&&Number.isFinite(p.margin)&&p.margin>=0&&Number.isFinite(p.cutExtra)&&p.cutExtra>=0;
  if(!valid){notify('Informe medidas, margem e quantidade válidas.');return;}
