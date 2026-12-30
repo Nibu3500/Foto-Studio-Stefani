@@ -626,6 +626,31 @@ dialog.p3preview{padding:0;border:0;border-radius:20px;max-height:92dvh;width:mi
 .p3extra{display:grid;gap:10px}.p3roll-row.p3row{display:grid;grid-template-columns:minmax(0,2fr) minmax(75px,.85fr) minmax(85px,.95fr) auto;align-items:start;gap:8px;border:1px solid var(--line);padding:10px;border-radius:12px}.p3roll-row label,.p3pick,.p3reelcard{display:grid;gap:5px;min-width:0}.p3roll-row .input,.p3roll-row .select{width:100%;min-width:0}.p3reelcard{overflow-wrap:anywhere}.p3reelcard b{display:flex;align-items:center;gap:6px} .p3reelcard b>i{width:15px;height:15px;border:1px solid var(--line);border-radius:3px;flex:none}.p3reelcard progress{width:100%;height:9px;accent-color:var(--accent)}.p3roll-row .p3cost{display:block;overflow-wrap:anywhere;margin-top:7px}.p3panel .p3reels{display:block;font-weight:750}.p3roll-row small,.p3reelcard{font-size:12px}@media(max-width:540px){.p3roll-row.p3row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.p3pick{grid-column:1/-1}.p3roll-row>.button{align-self:end}}
 .p3summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border:1px solid var(--line);padding:12px;border-radius:12px}.p3summary label{display:grid;gap:5px;font-weight:650}.p3summary small{grid-column:1/-1;color:var(--muted)}.p3stockhits{display:grid;gap:5px;max-height:220px;overflow:auto}.p3stockhits:empty,.p3stockhits[hidden]{display:none!important}.p3stockhits button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;white-space:normal}.p3stockhits small{white-space:nowrap}.p3summary .input{width:100%;min-width:0}@media(max-width:540px){.p3summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .os-v23-accessory[hidden],.os-v23-plan-note[hidden]{display:none!important}.os-v23-plan-note{color:var(--muted);font-size:12px}.os-v23-accessory{margin:0}.p3basis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:520px}.p3basis label{display:grid;gap:5px;font-weight:650}.p3basis input{width:100%;min-width:0}.p3summary>div{display:grid;gap:4px}.p3summary>div small{font-size:12px}.p3reelcard .v7-meter,.p3stockhits .v7-meter{max-width:none;min-width:0}.p3stockhits .v7-meter{font-size:10px}.p3stockhits .v7-bar{min-width:35px}.p3stockhits .p3stockbalance{display:grid;gap:4px;min-width:80px}.p3summary [data-job="confirm-total"]{grid-column:1/-1;justify-self:start}.p3summary [hidden]{display:none!important}.p3mesaboard{display:grid;gap:9px;border:1px solid var(--line);border-radius:12px;padding:12px}.p3mesaboard [hidden]{display:none!important}.p3mesalist{display:flex;gap:7px;flex-wrap:wrap}.p3mesalist button{white-space:normal}.p3mesaboard [data-mesa-msg]{font-weight:650;min-height:1em}.p3mesalist button{display:inline-block}.p3mesastate.p3mesa-done{color:#146b36;background:#dff8e6;border-radius:999px;padding:2px 6px;font-weight:750}.p3mesastate.p3mesa-failed{color:#9f263a;background:#fde7ea;border-radius:999px;padding:2px 6px;font-weight:750}.p3mesarename{display:flex;gap:7px;align-items:end;flex-wrap:wrap}.p3mesarename label{display:grid;gap:4px;flex:1 1 200px}
+
+/* Histórico: usa as cores e os cartões existentes sem alterar o painel. */
+.vHist-value{display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0}
+.vHist-value>strong,.vHist-value>span{min-width:0}
+.vHist-button{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex:0 0 34px;border:1px solid var(--line);background:var(--accent-soft);color:var(--accent);border-radius:9px;cursor:pointer}
+.vHist-button:hover{border-color:var(--accent)}
+.vHist-dialog{width:min(930px,calc(100vw - 22px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line);border-radius:16px;color:var(--ink);background:var(--panel);box-shadow:var(--shadow);overflow:auto}
+.vHist-dialog::backdrop{background:rgba(12,22,42,.55)}
+.vHist-dialog .modal-header,.vHist-dialog .modal-footer{background:var(--panel);position:sticky;z-index:1}
+.vHist-dialog .modal-header{top:0}.vHist-dialog .modal-footer{bottom:0}
+.vHist-body{padding:20px}
+.vHist-summary{display:flex;gap:18px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel2)}
+.vHist-summary small{display:block;color:var(--muted);font-size:12px;margin:4px 0}
+.vHist-summary strong{display:block;font-size:26px}
+.vHist-delta{display:inline-flex;background:var(--accent-soft);color:var(--accent);padding:7px 12px;border-radius:8px;font-weight:700}
+.vHist-delta.good{background:var(--good-bg);color:var(--good)}.vHist-delta.bad{background:var(--red-bg);color:var(--red)}
+.vHist-controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:14px 0 8px}
+.vHist-controls h3{margin:0;font-size:16px}
+.vHist-controls label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}.vHist-controls .select{width:auto;min-width:130px}
+.vHist-scroll{overflow-x:auto;padding:4px 0}
+.vHist-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:8px;margin:12px 0}
+.vHist-values>div{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.vHist-values small{display:block;color:var(--muted);font-size:11px;margin-bottom:4px}.vHist-values strong{font-size:13px}
+@media(max-width:600px){.vHist-body{padding:12px}.vHist-summary strong{font-size:22px}.vHist-dialog .modal-header h2{font-size:16px}.vHist-values{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 
 <style>
@@ -2428,7 +2453,7 @@ function dashMonthChart(buckets,fnA,fnB,labelA,labelB,format='currency'){
  ${grid}${shadeA}${shadeB}<path class="db2-path-a" d="${path(a)}"/>${b.length?`<path class="db2-path-b" d="${path(b)}"/>`:''}${dots(a,'a',labelA)}${dots(b,'b',labelB||'')}${labels}</svg>
  <div class="db2-legend"><span><i class="db2-key" style="background:#35c8ae"></i>${safe(labelA)}</span>${b.length?`<span><i class="db2-key" style="background:#9b91ff"></i>${safe(labelB)}</span>`:''}</div><div class="db2-week-cards">${weekCards}</div></div>`;
 }
-function dashCard(label,value,hint,icon='◈'){return `<div class="db-metric"><div class="db-metric-label"><span>${safe(label)}</span><span class="db-icon">${icon}</span></div><div class="db-metric-value">${safe(String(value))}</div><div class="db-metric-hint">${safe(String(hint))}</div></div>`}
+function dashCard(label,value,hint,icon='◈'){return `<div class="db-metric"><div class="db-metric-label"><span>${safe(label)}</span><span class="db-icon">${icon}</span></div><div class="db-metric-value vHist-value"><span>${safe(String(value))}</span>${vHistButton(label,'advanced')}</div><div class="db-metric-hint">${safe(String(hint))}</div></div>`}
 function dashRows(data,label='Nenhum registro no período') {return data.length?data.join(''):`<div class="db-empty">${safe(label)}</div>`}
 function dashProgress(label,part,total,colorClass){const share=total>0?Math.max(0,Math.min(100,part/total*100)):0;return `<div class="db-progress-line"><div class="db-progress-heading"><strong>${safe(label)}</strong><b>${pct(part,total)}</b></div><div class="db-progress-track"><div class="db-progress-fill ${colorClass}" style="width:${share}%"></div></div></div>`}
 function dashDelta(current,prior){if(prior<=0)return current<=0?'0%':'Sem base anterior';const d=(current-prior)/prior*100;return `${d>0?'+':''}${dec(d,1)}%`}
@@ -2496,8 +2521,8 @@ function dashboardLegacy(){const r=dashRange(),t=dashTotals(r);
 // Novo painel: barras clicáveis e detalhes por mês; métricas separadas por data de pedido e recebimento.
 const v20nState={period:6,metric:'cash',selected:today().slice(0,7),advanced:false};
 function v20nRange(key){const [y,m]=key.split('-').map(Number),from=monthStart(y,m),last=monthEnd(y,m);return {from,to:last>today()?today():last,label:new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})};}
-function v20nStats(key){
- const r=v20nRange(key),t=dashTotals(r);
+function v20nStats(key,rangeOverride=null){
+ const r=rangeOverride||v20nRange(key),t=dashTotals(r);
  const paidPurchases=sum(db.purchases.filter(p=>!p.canceled&&p.paid&&inDates(p.date,r)),totalPurchase);
  const paidExpenses=sum(db.expenses.filter(e=>e.paid&&inDates(e.date,r)),e=>e.value);
  // Pagamentos pelo dia em que entraram; despesas usam data de lançamento porque a V20 ainda não tem data específica da quitação.
@@ -2520,7 +2545,7 @@ function v20nStats(key){
  return {key,r,t,cashOut,cashBalance:t.net-cashOut,origin,methods:[...methods.values()].sort((a,b)=>b.gross-a.gross),categories:[...categories].sort((a,b)=>b[1]-a[1]),services:[...services].sort((a,b)=>b[1]-a[1])};
 }
 function v20nValues(k,m){return m==='sales'?k.t.gross:m==='received'?k.t.net:k.cashBalance;}
-function v20nCard(label,value,description,good=false){return `<div class="v20n-kpi ${good?'good':''}"><small>${safe(label)}</small><strong>${brl(value)}</strong><small>${safe(description)}</small></div>`;}
+function v20nCard(label,value,description,good=false){return `<div class="v20n-kpi ${good?'good':''}"><small>${safe(label)}</small><div class="vHist-value"><strong>${brl(value)}</strong>${vHistButton(label,'main')}</div><small>${safe(description)}</small></div>`;}
 function v20nBars(rows,color){const total=Math.max(1,sum(rows,x=>x[1]));if(!rows.length)return '<p class="v20n-sub">Nenhum registro neste mês.</p>';return rows.map(([name,val])=>`<div class="v20n-row"><div class="v20n-row-title"><span>${safe(name)}</span><strong>${brl(val)}</strong></div><span class="v20n-line ${color}"><i style="width:${Math.max(0,Math.min(100,val/total*100))}%"></i></span></div>`).join('');}
 
 function v32MonthlyClientRanking(groups,monthOrders){
@@ -2570,6 +2595,116 @@ function v20nDashboard(){
  <div class="v20n-advanced"><button type="button" class="v20n-pick" data-v20n-advanced aria-expanded="${v20nState.advanced}">${v20nState.advanced?'▾ Ocultar':'▸ Abrir'} relatórios avançados da V20</button>${v20nState.advanced?`<div style="padding-top:12px">${dashboardLegacy()}</div>`:''}</div>`;
 }
 function dashboard(){return v20nDashboard();}
+// Histórico dos indicadores: somente leitura, sem gravar alterações.
+const vHistMain={
+ 'Serviços cadastrados':{get:(s)=>s.t.gross,dir:1},
+ 'Recebido líquido':{get:(s)=>s.t.net,dir:1},
+ 'Saídas pagas':{get:(s)=>s.cashOut,dir:-1,note:'Saídas por data de lançamento, marcadas como pagas atualmente.'},
+ 'Resultado de caixa estimado':{get:(s)=>s.cashBalance,dir:1,note:'Estimativa: saídas usam a data de lançamento, não a data da quitação. Não é lucro contábil.'}
+};
+const vHistComplete=r=>db.orders.filter(o=>!isCanceled(o)&&o.status==='Concluída'&&validISO(o.completedAt)&&inDates(o.completedAt,r));
+const vHistDurations=r=>vHistComplete(r).filter(o=>validISO(o.date)&&dateUTC(o.completedAt)>=dateUTC(o.date)).map(o=>Math.round((dateUTC(o.completedAt)-dateUTC(o.date))/86400000));
+const vHistPaidPurchases=t=>sum(t.purchases.filter(p=>p.paid),totalPurchase);
+const vHistCohort='Os dados anteriores agrupam as OS ou compras pela data de cadastro, usando a situação atual de cada registro. Não são fotografias do saldo ou estado naquela data.';
+const vHistAdvanced={
+ 'Faturamento bruto':{get:t=>t.gross,dir:1},
+ 'Gastos registrados':{get:t=>t.costTotal,dir:-1},
+ 'Resultado bruto estimado':{get:t=>t.result,dir:1,note:'Faturamento menos compras e despesas registradas; não é lucro contábil.'},
+ 'Recebido líquido':{get:t=>t.net,dir:1},
+ 'OS a receber':{get:t=>t.owed,dir:0,note:vHistCohort},
+ 'Ticket médio por OS':{get:t=>t.orders.length?t.gross/t.orders.length:null,dir:1},
+ 'Despesas / faturamento':{get:t=>t.gross?t.costTotal/t.gross*100:null,unit:'%',dir:-1},
+ 'Taxas descontadas':{get:t=>t.fee,dir:0},
+ 'OS concluídas no período':{get:(t,r)=>vHistComplete(r).length,unit:'count',dir:1},
+ 'Valor das OS concluídas':{get:(t,r)=>sum(vHistComplete(r),o=>o.total),dir:1},
+ 'Tempo médio de conclusão':{get:(t,r)=>{const a=vHistDurations(r);return a.length?sum(a,x=>x)/a.length:null},unit:'days',dir:-1},
+ 'Ainda em andamento':{snapshot:()=>db.orders.filter(o=>!isCanceled(o)&&o.status!=='Concluída').length,unit:'count'},
+ 'OS no período':{get:t=>t.orders.length,unit:'count',dir:0},
+ 'Em produção':{get:t=>t.orders.filter(o=>o.status==='Em produção').length,unit:'count',dir:0,note:vHistCohort},
+ 'Prontas para retirada':{get:t=>t.orders.filter(o=>['Retirar e pagar','Retirar e já pago'].includes(o.status)).length,unit:'count',dir:0,note:vHistCohort},
+ 'Prontas não quitadas':{get:t=>t.orders.filter(o=>['Retirar e pagar','Retirar e já pago'].includes(o.status)&&(o.financialUnverified||amountOwed(o)>.009)).length,unit:'count',dir:0,note:vHistCohort},
+ 'Pagamento a conferir':{get:t=>t.orders.filter(o=>o.financialUnverified).length,unit:'count',dir:0,note:vHistCohort},
+ 'Estoque baixo':{snapshot:()=>db.materials.filter(x=>num(x.qty)<=num(x.min)).length,unit:'count'},
+ 'OS ainda abertas':{snapshot:()=>db.orders.filter(o=>!isCanceled(o)&&o.status!=='Concluída').length,unit:'count'},
+ 'Tipos de serviço':{get:t=>new Set(t.orders.flatMap(o=>orderItems(o).map(i=>i.service||'Outros'))).size,unit:'count',dir:0},
+ 'Total comprado':{get:t=>t.purchaseTotal,dir:0},
+ 'Compras realizadas':{get:t=>t.purchases.length,unit:'count',dir:0},
+ 'Materiais diferentes':{get:t=>dashMaterialGroups(t).length,unit:'count',dir:0},
+ 'Compras pagas':{get:t=>vHistPaidPurchases(t),dir:0,note:vHistCohort},
+ 'Compras a pagar':{get:t=>t.purchaseTotal-vHistPaidPurchases(t),dir:0,note:vHistCohort},
+ 'Média por compra':{get:t=>t.purchases.length?t.purchaseTotal/t.purchases.length:null,dir:0},
+ 'Comparação anterior':{get:t=>t.purchaseTotal,dir:0,note:'Histórico do valor total comprado, base do comparativo anterior.'},
+ 'Sem receber':{get:t=>t.purchases.filter(p=>!p.received).length,unit:'count',dir:0,note:vHistCohort}
+};
+function vHistButton(label,scope){const map=scope==='main'?vHistMain:vHistAdvanced;if(!map[label])return '';
+ return '<button class="vHist-button" type="button" data-vhist="'+safe(label)+'" data-vhist-scope="'+scope+'" title="Ver histórico de '+safe(label)+'" aria-label="Ver histórico de '+safe(label)+'"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M4 19h16M6 16v-5M12 16V7M18 16V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>';
+}
+function vHistFmt(v,unit){if(v===null||!Number.isFinite(v))return '—';return unit==='count'?String(Math.round(v)):unit==='days'?dec(v,1)+' dias':unit==='%'?dec(v,1)+'%':brl(v);}
+function vHistMonthKey(base,offset){const [y,m]=base.split('-').map(Number),d=new Date(y,m-1+offset,1);return d.getFullYear()+'-'+pad(d.getMonth()+1);}
+function vHistMonths(end,count){const rows=[];for(let i=count-1;i>=0;i--){const k=vHistMonthKey(end,-i);rows.push({...v20nRange(k),key:k,label:mName(k+'-01')});}return rows;}
+function vHistMeasure(def,scope,r){const value=scope==='main'?def.get(v20nStats(r.from.slice(0,7),r),r):def.get(dashTotals(r),r);return value!==null&&Number.isFinite(value)?value:null;}
+function vHistPreviousMonth(r){const key=vHistMonthKey(r.from.slice(0,7),-1),p=v20nRange(key),full=r.to===monthEnd(Number(r.from.slice(0,4)),Number(r.from.slice(5,7)));
+ if(!full){const end=p.from.slice(0,8)+r.to.slice(8,10);p.to=end<p.to?end:p.to;}return p;
+}
+function vHistChange(current,previous,def){
+ if(current===null||previous===null)return {text:'Sem base anterior',kind:'neutral'};
+ const delta=current-previous,sign=delta>0?'+':'';
+ if(Math.abs(delta)<.005)return {text:'Sem variação',kind:'neutral'};
+ const kind=def.dir&&delta*def.dir>0?'good':def.dir&&delta*def.dir<0?'bad':'neutral';
+ if(def.unit==='%')return {text:sign+dec(delta,1)+' p.p.',kind};
+ if(previous<=0)return {text:(delta>0?'+':'−')+vHistFmt(Math.abs(delta),def.unit)+' (diferença)',kind};
+ return {text:sign+dec(delta/previous*100,1)+'%',kind};
+}
+function vHistGraph(rows,def){
+ if(!rows.length||!rows.some(x=>x.value!==null))return '<p class="hintline">Sem dados para este indicador no período.</p>';
+ const W=Math.max(560,rows.length*88),H=250,left=66,right=24,top=24,bottom=48,values=rows.map(x=>x.value).filter(v=>v!==null);
+ const low=Math.min(0,...values),high=Math.max(0,...values)||(!low?1:0),span=high-low||1,plot=H-top-bottom;
+ const X=i=>left+(W-left-right)*(rows.length===1?.5:i/(rows.length-1)),Y=v=>top+(high-v)/span*plot;
+ let lines='',segments=[],segment=[];
+ for(let i=0;i<=4;i++){const v=high-(high-low||1)*i/4,y=top+plot*i/4;lines+='<line x1="'+left+'" x2="'+(W-right)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/><text x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end" fill="var(--muted)" font-size="11">'+safe(vHistFmt(v,def.unit).replace('R$ ','').replace(',00',''))+'</text>';}
+ const zero=Y(0);lines+='<line x1="'+left+'" x2="'+(W-right)+'" y1="'+zero+'" y2="'+zero+'" stroke="var(--muted)" opacity=".45"/>';
+ rows.forEach((r,i)=>{const x=X(i);
+  if(r.value===null){if(segment.length)segments.push(segment);segment=[];}else segment.push([x,Y(r.value)]);
+  lines+='<text x="'+x+'" y="'+(H-18)+'" fill="var(--muted)" text-anchor="middle" font-size="11">'+safe(r.label)+'</text>';
+ });if(segment.length)segments.push(segment);
+ for(const seg of segments)lines+='<polyline points="'+seg.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>';
+ rows.forEach((r,i)=>{if(r.value===null)return;const x=X(i),y=Y(r.value);lines+='<g><title>'+safe(r.label+': '+vHistFmt(r.value,def.unit))+'</title><circle cx="'+x+'" cy="'+y+'" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="1.5"/>'+(rows.length<=12?'<text x="'+x+'" y="'+(y-10)+'" text-anchor="'+(i===0?'start':i===rows.length-1?'end':'middle')+'" font-size="10" font-weight="700" fill="var(--accent)">'+safe(vHistFmt(r.value,def.unit).replace(',00',''))+'</text>':'')+'</g>'});
+ return '<div class="vHist-scroll"><svg role="img" aria-label="Evolução por período" viewBox="0 0 '+W+' '+H+'" style="width:100%;min-width:'+W+'px;height:auto;display:block">'+lines+'</svg></div><div class="vHist-values">'+rows.map(r=>'<div><small>'+safe(r.label)+'</small><strong>'+safe(vHistFmt(r.value,def.unit))+'</strong></div>').join('')+'</div>';
+}
+function vHistOpen(button){
+ const scope=button.dataset.vhistScope,label=button.dataset.vhist,def=(scope==='main'?vHistMain:vHistAdvanced)[label];if(!def)return;
+ const existing=document.getElementById('vHist-dialog');if(existing)existing.remove();
+ const dialog=document.createElement('dialog');dialog.id='vHist-dialog';dialog.className='vHist-dialog';dialog.setAttribute('aria-label','Histórico · '+label);
+ const selected=v20nRange(v20nState.selected),main=scope==='main',r=main?selected:dashRange();
+ const originalPeriod=main?String(v20nState.period):'panel';let chosen=originalPeriod;
+ function draw(){
+  const curr=def.snapshot?def.snapshot():vHistMeasure(def,scope,r);
+  let prior=main?vHistPreviousMonth(r):dashPreviousRange(r);
+  if(!main&&dashState.mode==='month')prior=vHistPreviousMonth(r);
+  if(!main&&prior&&r.to===today()&&['six','twelve','two','five'].includes(dashState.mode)){
+    const k=prior.to.slice(0,7),end=k+'-'+r.to.slice(8,10);if(end<prior.to)prior.to=end;
+  }
+  const historyStart=!(db.orders.length||db.purchases.length||db.expenses.length)?null:dashFirstDate();
+  const prev=(!def.snapshot&&prior&&historyStart&&prior.to>=historyStart)?vHistMeasure(def,scope,prior):null;
+  const delta=vHistChange(curr,prev,def);
+  let ranges;
+  if(chosen==='panel')ranges=dashBuckets(r).map(b=>({...b.r,label:b.label}));
+  else ranges=vHistMonths(r.to.slice(0,7),Number(chosen));
+  // Se a consulta termina antes do fim do mês, não inclua dias posteriores à seleção.
+  ranges=ranges.map(b=>({...b,to:b.to>r.to?r.to:b.to})).filter(b=>b.from<=b.to);
+  const rows=def.snapshot?[]:ranges.map(b=>({...b,value:historyStart&&b.to>=historyStart?vHistMeasure(def,scope,b):null}));
+  const noted=def.note?' <p class="hintline">'+safe(def.note)+'</p>':'';
+  dialog.innerHTML='<div class="modal-header"><h2>Histórico · '+safe(label)+'</h2><button type="button" class="button icon" data-vhist-close aria-label="Fechar">✕</button></div><div class="vHist-body"><div class="vHist-summary"><div><small>'+safe(def.snapshot?'Situação atual':r.label||dateLabel(r.from)+' a '+dateLabel(r.to))+'</small><strong>'+safe(vHistFmt(curr,def.unit))+'</strong></div>'+(!def.snapshot?'<div><span class="vHist-delta '+delta.kind+'">'+safe(delta.text)+'</span><small>'+safe(prior?'Anterior ('+dateLabel(prior.from)+' a '+dateLabel(prior.to)+'): '+vHistFmt(prev,def.unit):'Sem período anterior equivalente')+'</small></div>':'')+'</div>'+(!def.snapshot?'<div class="vHist-controls"><h3>Evolução</h3><label>Intervalo do gráfico <select class="select" data-vhist-period>'+(!main?'<option value="panel" '+(chosen==='panel'?'selected':'')+'>Período do painel</option>':'')+[6,12,24].map(n=>'<option value="'+n+'" '+(chosen===String(n)?'selected':'')+'>'+n+' meses</option>').join('')+'</select></label></div>'+vHistGraph(rows,def)+'<p class="hintline">Deslize o gráfico para ver outros meses. Traço (—) = sem base disponível. Meses sem lançamentos no histórico disponível podem aparecer zerados. O mês em andamento é parcial.</p>':'<p class="hintline">Este cartão mostra o estado atual, independentemente do período. Não há registro histórico desse estado por mês no sistema; por isso não exibimos uma série fictícia.</p>')+noted+'</div><div class="modal-footer"><button type="button" class="button primary" data-vhist-close>Fechar</button></div>';
+  dialog.querySelectorAll('[data-vhist-close]').forEach(b=>b.onclick=()=>dialog.close());
+  const select=dialog.querySelector('[data-vhist-period]');if(select)select.onchange=()=>{chosen=select.value;draw();dialog.querySelector('[data-vhist-period]')?.focus();};
+  requestAnimationFrame(()=>{const graph=dialog.querySelector('.vHist-scroll');if(graph)graph.scrollLeft=graph.scrollWidth;});
+ }
+ dialog.addEventListener('close',()=>{dialog.remove();if(button.isConnected)button.focus();});
+ dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
+ draw();document.body.appendChild(dialog);dialog.showModal();
+}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-vhist]');if(!b)return;e.preventDefault();e.stopPropagation();vHistOpen(b);},true);
+
 
 // === fim do novo dashboard ===
 
