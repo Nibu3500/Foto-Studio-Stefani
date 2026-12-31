@@ -1127,6 +1127,15 @@ html[data-theme="dark"] .v16-symbol{background:linear-gradient(135deg,#423568,#6
 @media(max-width:980px){#payPanel .pqGrid{grid-template-columns:minmax(0,1fr)}#payPanel .pqList{max-height:260px}}
 @media(max-width:580px){#payPanel .pqCards{grid-template-columns:1fr 1fr;gap:6px}#payPanel .pqCards button:first-child{grid-column:1/-1}#payPanel .pqList button{padding:10px;gap:6px;font-size:12px}#payPanel .pill{max-width:110px}}
 </style>
+<style>
+/* Alerta preventivo de OS em aberto durante o cadastro, sem alterar o fluxo de OS. */
+.os-v34-open-alert[hidden]{display:none!important}
+.os-v34-open-alert{margin:12px 0 0;padding:13px 15px;border:1px solid var(--warn);border-radius:12px;background:var(--warn-bg);color:var(--ink);font-size:12px;line-height:1.5}
+.os-v34-open-alert>strong{display:block;font-size:13px}
+.os-v34-open-alert>p{margin:5px 0 10px}
+.os-v34-open-alert-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.os-v34-open-alert-row small{display:block;color:var(--muted);margin-top:2px}
+</style>
 </head>
 <body>
 
@@ -3733,6 +3742,13 @@ function newOS(id,addItem=false){
   if(!hasAllPrices&&items.length>1){notify('Para registrar vários serviços, informe o preço de cada item, mesmo quando for R$ 0,00.');return false}
   if(sum(pays,p=>p.amount)>total+.009&&(!old||sum(pays,p=>p.amount)>paid(old)+.009)){notify('Há pagamentos acima do novo total. Confira pelo botão Alterar valor / desconto na ficha.');return false}
   if(items.length>1&&['Retirar e pagar','Retirar e já pago','Concluída'].includes(status)&&!items.every(i=>i.status==='Pronto')){notify('Todos os serviços precisam estar Prontos antes de liberar a retirada.');return false}
+    if(!old){
+   const existing=v34ClientOpenMatches(client,phoneRaw);
+   if(existing.length){
+    const summary=existing.slice(0,4).map(entry=>'OS #'+entry.number+' — '+(entry.status||'Sem status')).join('\n');
+    if(!window.confirm('Este cliente já possui '+existing.length+' OS em aberto:\n'+summary+'\n\nConfirma que este é um pedido novo e deseja criar outra OS?'))return false;
+   }
+  }
   // Preserva os campos legados para importação, filtros antigos e cálculos financeiros.
   const first=items[0];const description=items.length===1?first.description:`${items.length} serviços: ${items.map(i=>i.service).join(', ')}`.slice(0,150);
   const candidate={...o,number,client,phone:phone.valid?phone.digits:'',installation,date,status,deliveryDate,priority:value('oPriority')||'Normal',items:structuredClone(items),total,priceDefined:hasAllPrices,description,totalOverride:old&&old.totalOverride!==undefined?total:undefined,
@@ -3766,6 +3782,58 @@ function newOS(id,addItem=false){
  // Autocomplete de clientes: nunca mostra a lista completa antes de digitar.
  const clientInput=$('#oClient'),clientList=$('#os-v23-client-suggestions');
  const phoneInput=$('#oPhone'),phoneClientList=$('#os-v23-phone-clients');
+ const openOrderAlert=document.createElement('div');
+ openOrderAlert.id='os-v34-existing-orders';
+ openOrderAlert.className='os-v34-open-alert';
+ openOrderAlert.hidden=true;
+ openOrderAlert.setAttribute('role','status');
+ openOrderAlert.setAttribute('aria-live','polite');
+ clientInput.closest('.os-v23-card').appendChild(openOrderAlert);
+ function v34ClientOpenMatches(nameValue,phoneValue){
+  const name=normalizedSearch(String(nameValue||'').trim());
+  const enteredPhone=v21PhoneInfo(phoneValue);
+  const rawDigits=v21PhoneDigits(phoneValue);
+  const localOnly=rawDigits.length===8||rawDigits.length===9;
+  return db.orders.filter(entry=>{
+   if(!entry||String(entry.id)===String(o.id)||['Concluída','Cancelada'].includes(entry.status))return false;
+   const previousPhone=v21PhoneInfo(entry.phone);
+   if(enteredPhone.valid&&previousPhone.valid){
+    return localOnly?enteredPhone.digits.slice(2)===previousPhone.digits.slice(2):enteredPhone.digits===previousPhone.digits;
+   }
+   return !!name&&normalizedSearch(entry.client)===name;
+  }).sort((a,b)=>num(b.number)-num(a.number));
+ }
+ function v34RefreshOpenOSAlert(){
+  const matches=v34ClientOpenMatches(clientInput.value,phoneInput.value);
+  openOrderAlert.replaceChildren();
+  openOrderAlert.hidden=!matches.length;
+  if(!matches.length)return;
+  const title=document.createElement('strong');
+  title.textContent=matches.length===1?'⚠️ Já existe uma OS em aberto para este cliente':'⚠️ Existem '+matches.length+' OS em aberto para este cliente';
+  openOrderAlert.appendChild(title);
+  const hint=document.createElement('p');
+  hint.textContent='Confira antes de criar outra OS. Pode ser um pedido já cadastrado.';
+  openOrderAlert.appendChild(hint);
+  for(const entry of matches.slice(0,5)){
+   const row=document.createElement('div');row.className='os-v34-open-alert-row';
+   const info=document.createElement('div'),name=document.createElement('b'),details=document.createElement('small');
+   name.textContent='OS #'+entry.number+' · '+(entry.client||'Cliente');
+   const service=Array.isArray(entry.items)&&entry.items.length>1?entry.items.length+' serviços':entry.service||entry.items?.[0]?.service||'Serviço não informado';
+   details.textContent=(entry.status||'Status não informado')+' · '+service+' · '+(entry.date?dateLabel(entry.date):'Sem data');
+   info.append(name,details);
+   const view=document.createElement('button');view.type='button';view.className='button small soft';
+   view.textContent='Ver OS #'+entry.number;view.dataset.openExistingOrder=String(entry.id);
+   row.append(info,view);openOrderAlert.appendChild(row);
+  }
+  if(matches.length>5){const more=document.createElement('small');more.textContent='E mais '+(matches.length-5)+' OS em aberto.';openOrderAlert.appendChild(more)}
+ }
+ openOrderAlert.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-open-existing-order]');if(!button)return;
+  const target=db.orders.find(entry=>String(entry.id)===button.dataset.openExistingOrder);if(!target)return;
+  if(!window.confirm('Abrir a OS #'+target.number+'? Os dados não salvos desta nova OS serão perdidos.'))return;
+  closeModal();openOSFocus(target.id);
+ });
+
  if(!old){
   const hint=document.createElement('div');hint.className='hintline';hint.setAttribute('role','status');hint.style.padding='8px 0';hint.textContent='Cole o print do perfil do WhatsApp com Ctrl+V para preencher nome e telefone.';
   clientInput.closest('.os-v23-card').querySelector('.os-v23-card-heading').after(hint);
@@ -3821,7 +3889,7 @@ function newOS(id,addItem=false){
     phoneInput.value=hit.p.formatted;
     if(name)clientInput.value=name;
     else {clientInput.value='';phoneInput.dispatchEvent(new Event('input',{bubbles:true}));}
-    hideClientSuggestions();hidePhoneClients();
+    hideClientSuggestions();hidePhoneClients();v34RefreshOpenOSAlert();
     hint.textContent=name?'Dados preenchidos. Confira nome e telefone antes de salvar.':'Telefone preenchido. Confira e informe o nome se necessário.';
     (clientInput.value.trim()?modal.querySelector('.v6-i-service'):clientInput)?.focus();
    }catch{if(modal.isConnected)hint.textContent='Não foi possível ler o print. Tente novamente ou preencha manualmente.'}
@@ -3861,7 +3929,7 @@ function newOS(id,addItem=false){
   const prior=db.orders.slice().reverse().find(x=>normalizedSearch(x.client)===name&&v21PhoneInfo(x.phone).valid);
   if(prior)phoneInput.value=v21PhoneInfo(prior.phone).formatted;
  }
- const chooseClient=name=>{autoPhoneName=null;clientInput.value=name;hideClientSuggestions();hidePhoneClients();fillClientPhone();clientInput.focus();};
+ const chooseClient=name=>{autoPhoneName=null;clientInput.value=name;hideClientSuggestions();hidePhoneClients();fillClientPhone();clientInput.focus();v34RefreshOpenOSAlert();};
  clientInput.addEventListener('input',()=>{autoPhoneName=null;hidePhoneClients();suggestClients();});
  clientInput.addEventListener('focus',()=>{if(clientInput.value.trim())suggestClients();});
  clientInput.addEventListener('blur',()=>{fillClientPhone();setTimeout(()=>{if(!clientList.contains(document.activeElement))hideClientSuggestions();},120);});
@@ -3896,7 +3964,7 @@ function newOS(id,addItem=false){
   // Se a consulta foi sem DDD, o histórico fornece o DDD real.
   const typed=v21PhoneDigits(phoneInput.value);
   if(typed.length===8||typed.length===9)phoneInput.value=entry.phone.formatted;
-  hidePhoneClients();hideClientSuggestions();
+  hidePhoneClients();hideClientSuggestions();v34RefreshOpenOSAlert();
  };
  const findClientByPhone=()=>{
   const matches=matchingPhoneClients();
@@ -3935,6 +4003,11 @@ function newOS(id,addItem=false){
    if(first){e.preventDefault();first.click();}
   }
  });
+  clientInput.addEventListener('input',v34RefreshOpenOSAlert);
+ clientInput.addEventListener('blur',v34RefreshOpenOSAlert);
+ phoneInput.addEventListener('input',v34RefreshOpenOSAlert);
+ phoneInput.addEventListener('blur',v34RefreshOpenOSAlert);
+ v34RefreshOpenOSAlert();
  function v22SetInstallation(type){
   const enabled=type==='propria'||type==='terceirizada',third=type==='terceirizada';
   $('#oInstallEnabled').checked=enabled;
